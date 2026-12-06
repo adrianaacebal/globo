@@ -11,6 +11,10 @@ delivery or pickup order. Admin pages manage every resource through the REST API
 
 Requires Node 20.6+ (for `--env-file`).
 
+`.npmrc` has `ignore-scripts=true`: `better-sqlite3` already ships SQLite compiled for Windows, macOS and
+Linux, and without that line a clean `npm install` tries to compile it again (and fails if Visual Studio
+C++ tools are not installed).
+
     npm install
     cp .env.example .env     -> then write your own JWT_SECRET in .env
     npm run db:reset         -> creates app.db from migrations/ and seed.sql

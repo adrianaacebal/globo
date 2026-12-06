@@ -59,6 +59,7 @@ if (require.main === module) {
   if (reset && file !== ":memory:") {
     // Delete the database and the files SQLite keeps next to it, if they exist.
     const dbPath = path.resolve(ROOT, file);
+    const existed = fs.existsSync(dbPath);
     for (const suffix of ["", "-journal", "-wal", "-shm"]) {
       try {
         fs.rmSync(dbPath + suffix, { force: true });
@@ -71,7 +72,7 @@ if (require.main === module) {
         throw err;
       }
     }
-    console.log(`Deleted ${path.relative(ROOT, dbPath)}`);
+    if (existed) console.log(`Deleted ${path.relative(ROOT, dbPath)}`);
   }
 
   // Opening the connection creates the file if it does not exist.

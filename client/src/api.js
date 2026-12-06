@@ -74,7 +74,9 @@ export async function apiRequest(method, path, body) {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && token) onUnauthorized();
+    // Solo un 401 de "sesion no valida" (needLogin, lo manda requireAuth) cierra la sesion.
+    // Otros 401, como una contrasena mal escrita al confirmar un pedido, son errores normales.
+    if (response.status === 401 && token && data?.needLogin) onUnauthorized();
     // La API manda los errores de validacion como [{ field, message }]
     const fieldErrors = Object.fromEntries((data?.errors ?? []).map((e) => [e.field, e.message]));
     const message = data?.error ?? Object.values(fieldErrors).join(". ") ?? `HTTP ${response.status}`;

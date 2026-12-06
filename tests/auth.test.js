@@ -134,15 +134,30 @@ describe("Authorization: a review belongs to the user who wrote it", () => {
   });
 });
 
-describe("Web login (login.html) uses the same hashes and tokens", () => {
-  test("POST /login of a demo user -> 200 with a JWT that opens /api/auth/me", async () => {
-    const res = await request(app).post("/login").send({ name: "Ana", email: "ana@example.com", password: "password789" });
+describe("Options and checkout (Part C)", () => {
+  test("GET /api/options gives every fixed list for the <select>s", async () => {
+    const res = await request(app).get("/api/options");
     expect(res.status).toBe(200);
-    const me = await request(app).get("/api/auth/me").set({ Authorization: `Bearer ${res.body.token}` });
-    expect(me.body.email).toBe("ana@example.com");
+    expect(res.body.brands).toContainEqual({ value: "mcdonalds", label: "McDonald's" });
+    expect(res.body.areas.map((o) => o.value)).toContain("Chamberí");
+    expect(res.body.orderStatuses).toContainEqual({ value: "on-the-way", label: "On the way" });
   });
 
   test("the order history needs a login -> 401", async () => {
-    expect((await request(app).get("/orders")).status).toBe(401);
+    expect((await request(app).get("/api/checkout/orders")).status).toBe(401);
+  });
+
+  test("check, price and confirm an order, then see it in the history", async () => {
+    const ana = await authHeader("ana@example.com", "password789");
+    const check = await request(app).post("/api/checkout/order").set(ana).send({ restaurant: "Telepizza", location: "chamberi", type: "delivery" });
+    expect(check.status).toBe(201);
+    const order = { restaurant: "Telepizza", location: "Chamberí", type: "delivery", travelMinutes: 10, items: [{ dish: "Cheese Pizza", quantity: 2 }] };
+    const total = await request(app).post("/api/checkout/order/total").send(order);
+    expect(total.body).toMatchObject({ subtotal: 14, deliveryFee: 0.7, total: 14.7 });
+    expect((await request(app).post("/api/checkout/orders").set(ana).send({ ...order, password: "wrong", payment: "card" })).status).toBe(401);
+    const placed = await request(app).post("/api/checkout/orders").set(ana).send({ ...order, password: "password789", payment: "card" });
+    expect(placed.status).toBe(201);
+    const history = await request(app).get("/api/checkout/orders").set(ana);
+    expect(history.body[0]).toMatchObject({ id: placed.body.order.id, total: 14.7, items: [{ dish: "Cheese Pizza", quantity: 2 }] });
   });
 });

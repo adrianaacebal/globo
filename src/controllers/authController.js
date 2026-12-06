@@ -5,9 +5,6 @@
 //   POST /api/auth/signup  -> crear cuenta            { name, email, password }
 //   POST /api/auth/login   -> iniciar sesion          { email, password }
 //   GET  /api/auth/me      -> quien soy (necesita el token)
-// Y la ruta antigua de la web (src/routes/checkout.js), que usa login.html hasta que la
-// app de React (Parte C) la sustituya:
-//   POST /login            -> si el email existe hace login; si no, crea la cuenta
 //
 // CONTRASENAS: nunca se guardan. Se guarda su HASH bcrypt (columna password_hash): un
 // texto que se calcula a partir de la contrasena pero del que no se puede volver atras.
@@ -97,52 +94,4 @@ function me(req, res) {
   res.json(publicUser(req.user));
 }
 
-// -------------------------------------------------------------------------------------
-// POST /login — ruta de la web antigua (login.html): login y registro en un solo formulario.
-//   Body: { "name": "Ana", "email": "ana@mail.com", "password": "secreto" }
-// Si el email existe comprueba el nombre y la contrasena; si no, crea la cuenta.
-// Respuestas:
-//   200 -> login correcto: { name, email, role, token } (+ discountCode y discountPercent si aun
-//          no ha usado su codigo de bienvenida)
-//   201 -> cuenta creada: { name, email, role, token, firstTime: true, discountCode, discountPercent }
-//   400 -> registro con datos no validos (falta el nombre, email mal escrito, contrasena corta...)
-//   401 -> el email ya existe pero el nombre o la contrasena no coinciden
-// -------------------------------------------------------------------------------------
-function webLogin(req, res) {
-  const name = String(req.body.name ?? "").trim();
-  const email = String(req.body.email ?? "").trim().toLowerCase();
-  const password = String(req.body.password ?? "");
-  const user = email ? models.users.findByEmail(email) : null;
-
-  // ---------- CASO 1: LOGIN (el email ya esta registrado) ----------
-  if (user) {
-    const sameName = user.name.trim().toLowerCase() === name.toLowerCase();
-    if (!sameName || !bcrypt.compareSync(password, user.passwordHash)) {
-      return res.status(401).json({ error: "This email is already registered. Incorrect name or password" });
-    }
-    return res.json({ name: user.name, email: user.email, role: user.role, token: signToken(user), ...welcomeCode(user) });
-  }
-
-  // ---------- CASO 2: REGISTRO (el email no existe) ----------
-  // Mismas reglas que /api/auth/signup. Se responde con el formato de Practica 1 que espera
-  // la web antigua: "error" junta los mensajes en un texto y "errors" es { campo: mensaje }.
-  const { valid, value, errors } = validateSignup({ name, email, password });
-  if (!valid) {
-    return res.status(400).json({
-      error: errors.map((e) => e.message).join(". "),
-      errors: Object.fromEntries(errors.map((e) => [e.field, e.message])),
-    });
-  }
-  const newUser = createAccount(value);
-  res.status(201).json({
-    name: newUser.name,
-    email: newUser.email,
-    role: newUser.role,
-    token: signToken(newUser),
-    // firstTime: true le dice a la web que es un usuario nuevo (para darle la bienvenida)
-    firstTime: true,
-    ...welcomeCode(newUser),
-  });
-}
-
-module.exports = { signup, login, me, webLogin };
+module.exports = { signup, login, me };

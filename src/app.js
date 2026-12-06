@@ -6,9 +6,10 @@
 //
 // Aqui se registran, EN ORDEN, todas las piezas por las que pasa una peticion:
 //   1) middleware generales (leer el JSON del body, poner req.body, apuntar la peticion en el log)
-//   2) routers del API (/api/restaurants, /api/dishes, ...) y el router de la web (/login, /order...)
-//   3) archivos estaticos de la web (carpeta public/: .html, .css, imagenes...)
-//   4) 404 para rutas que no existen  y  5) manejador de errores (siempre el ultimo).
+//   2) routers del API (/api/restaurants, /api/dishes, ..., /api/auth, /api/checkout)
+//   3) 404 para rutas que no existen  y  4) manejador de errores (siempre el ultimo).
+// La web es la app de React de client/ (Parte C): Vite la sirve y le pasa a este servidor
+// todo lo que empieza por /api. Este servidor ya no sirve paginas (public/ se borro).
 //
 // POR QUE IMPORTA EL ORDEN de app.use: Express prueba las piezas de arriba a abajo, en el
 // mismo orden en que se registran. Cada pieza puede RESPONDER (y ahi se acaba el recorrido)
@@ -23,11 +24,8 @@
 //
 // --- Imports ---
 // require(...) trae codigo de otro modulo. Si el nombre no empieza por "./" o "../"
-// (como "express" o "path") es una libreria: de node_modules o del propio Node.
-// "path" es un modulo de Node para construir rutas de carpetas que funcionen en cualquier
-// sistema operativo (Windows usa \ y Linux/Mac usan /).
+// (como "express") es una libreria de node_modules.
 const express = require("express");
-const path = require("path");
 // Nuestros propios middleware (carpeta src/middleware). En la linea de errors usamos
 // "desestructuracion": { notFound, errorHandler } saca esas dos funciones del objeto exportado.
 const logger = require("./middleware/logger");
@@ -44,7 +42,9 @@ const complaintsRouter = require("./routes/complaints");
 const messagesRouter = require("./routes/messages");
 // Parte B: registro, login y "quien soy" (/api/auth/signup, /login, /me).
 const authRouter = require("./routes/auth");
-// El router "checkout" no es del API /api: tiene las rutas que usa la web para entrar y pedir.
+// Parte C: las listas fijas para los <select> de la app de React.
+const optionsRouter = require("./routes/options");
+// El flujo del pedido de la web: comprobar, calcular el precio, confirmar e historial.
 const checkoutRouter = require("./routes/checkout");
 
 // Creamos la aplicacion. "app" es el objeto al que le vamos anadiendo middleware y rutas.
@@ -88,21 +88,11 @@ app.use("/api/reviews", reviewsRouter);
 app.use("/api/complaints", complaintsRouter);
 app.use("/api/messages", messagesRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/options", optionsRouter);
+// /api/checkout/order, /order/total y /orders (ver src/routes/checkout.js)
+app.use("/api/checkout", checkoutRouter);
 
-// --- Rutas del flujo de la web: /login, /menu, /order, /order/total y /orders (historial del usuario) ---
-// Se monta en "/" porque estas URLs no llevan prefijo. Si la URL no coincide con ninguna de
-// sus rutas, el router llama a next() y la peticion sigue hacia abajo (archivos estaticos).
-app.use("/", checkoutRouter);
-
-// --- 3) Archivos estaticos: la web (public/) la sirve el mismo servidor ---
-// Ejemplo: http://localhost:3000/restaurants.html devuelve el archivo public/restaurants.html.
-// express.static busca la URL como archivo dentro de la carpeta indicada; si no existe, llama
-// a next(). __dirname es la carpeta de este archivo (src/), asi que "..", "public" = globo/public.
-// Va DESPUES de las rutas del API, para que /api/... nunca se confunda con un archivo,
-// y solo sirve public/: el codigo (src/) y los datos (data/) no se pueden descargar.
-app.use(express.static(path.join(__dirname, "..", "public")));
-
-// --- 4) y 5) Final de la cadena ---
+// --- 3) y 4) Final de la cadena ---
 // Si la peticion llega hasta aqui es que nada ha respondido -> notFound responde 404 en JSON.
 // errorHandler se registra el ULTIMO: Express lo llama cuando alguna pieza anterior lanza un
 // error o llama a next(error). Lo reconoce porque tiene 4 parametros (err, req, res, next).

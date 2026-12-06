@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "GLOBO API",
-    "description": "GLOBO food ordering API (Practice 2: Express + SQLite + JWT). Start from fresh data: npm run db:reset, then npm start, and run the folders in order. 0b. Auth logs in as the demo admin (alice@example.com) and saves the token in {{token}}; the collection sends it as Bearer token in every request (Authorization tab of the collection), so the CRUD folders can create, edit and delete. Requests that must run without a login use No Auth. baseUrl = http://localhost:3000/api · siteUrl = http://localhost:3000 (login and order flow of the old web pages).",
+    "description": "GLOBO food ordering API (Practice 2: Express + SQLite + JWT). Start from fresh data: npm run db:reset, then npm start, and run the folders in order. 0b. Auth logs in as the demo admin (alice@example.com) and saves the token in {{token}}; the collection sends it as Bearer token in every request (Authorization tab of the collection), so the CRUD folders can create, edit and delete. Requests that must run without a login use No Auth. baseUrl = http://localhost:3000/api · siteUrl = http://localhost:3000 (only used by 10. Errors). The order flow of the web is under {{baseUrl}}/checkout.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1335,22 +1335,22 @@
           ]
         },
         {
-          "name": "Menu includes the new dish",
+          "name": "Menu of the brand includes the new dish",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{siteUrl}}/menu?restaurant=Telepizza",
+              "raw": "{{baseUrl}}/dishes?brand=telepizza",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
-                "menu"
+                "dishes"
               ],
               "query": [
                 {
-                  "key": "restaurant",
-                  "value": "Telepizza"
+                  "key": "brand",
+                  "value": "telepizza"
                 }
               ]
             }
@@ -3540,7 +3540,7 @@
       ]
     },
     {
-      "name": "9. Login and orders",
+      "name": "9. Sign up and order (checkout)",
       "item": [
         {
           "name": "Register invalid -> 400",
@@ -3553,12 +3553,13 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/login",
+              "raw": "{{baseUrl}}/auth/signup",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
-                "login"
+                "auth",
+                "signup"
               ]
             },
             "body": {
@@ -3582,9 +3583,9 @@
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
                   "const body = pm.response.json();",
-                  "pm.test(\"Error for name\", () => pm.expect(body.errors).to.have.property(\"name\"));",
-                  "pm.test(\"Error for email\", () => pm.expect(body.errors).to.have.property(\"email\"));",
-                  "pm.test(\"Error for password\", () => pm.expect(body.errors).to.have.property(\"password\"));"
+                  "pm.test(\"Error for name\", () => pm.expect(body.errors.map(e => e.field)).to.include(\"name\"));",
+                  "pm.test(\"Error for email\", () => pm.expect(body.errors.map(e => e.field)).to.include(\"email\"));",
+                  "pm.test(\"Error for password\", () => pm.expect(body.errors.map(e => e.field)).to.include(\"password\"));"
                 ]
               }
             }
@@ -3601,12 +3602,13 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/login",
+              "raw": "{{baseUrl}}/auth/signup",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
-                "login"
+                "auth",
+                "signup"
               ]
             },
             "body": {
@@ -3658,17 +3660,18 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/login",
+              "raw": "{{baseUrl}}/auth/login",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "auth",
                 "login"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman\",\n  \"email\": \"{{email}}\",\n  \"password\": \"wrong\"\n}",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"wrong\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3702,11 +3705,12 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/order",
+              "raw": "{{baseUrl}}/checkout/order",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "checkout",
                 "order"
               ]
             },
@@ -3746,11 +3750,12 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/order",
+              "raw": "{{baseUrl}}/checkout/order",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "checkout",
                 "order"
               ]
             },
@@ -3798,11 +3803,12 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/order",
+              "raw": "{{baseUrl}}/checkout/order",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "checkout",
                 "order"
               ]
             },
@@ -3851,11 +3857,12 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/order/total",
+              "raw": "{{baseUrl}}/checkout/order/total",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "checkout",
                 "order",
                 "total"
               ]
@@ -3905,11 +3912,12 @@
               }
             ],
             "url": {
-              "raw": "{{siteUrl}}/orders",
+              "raw": "{{baseUrl}}/checkout/orders",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "checkout",
                 "orders"
               ]
             },
@@ -3952,11 +3960,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{siteUrl}}/orders",
+              "raw": "{{baseUrl}}/checkout/orders",
               "host": [
-                "{{siteUrl}}"
+                "{{baseUrl}}"
               ],
               "path": [
+                "checkout",
                 "orders"
               ]
             },

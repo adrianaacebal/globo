@@ -58,9 +58,10 @@ const MESSAGE_STATUSES = ["new", "read", "answered"];
 // En Node cada archivo es un modulo (module). module.exports es lo que el archivo "saca
 // afuera": otros modulos pueden usarlo con require("./constants") o, por ejemplo,
 // const { AREAS } = require("../constants"). Lo que no se exporta queda privado: por eso
-// BRANDS (el objeto completo) no sale de este archivo, solo sus claves (BRAND_KEYS).
+// BRANDS (clave -> nombre) lo usa GET /api/options para ensenar los nombres en la web.
 // La forma { BRAND_KEYS, AREAS, ... } es un atajo de { BRAND_KEYS: BRAND_KEYS, AREAS: AREAS, ... }.
 module.exports = {
+  BRANDS,
   BRAND_KEYS,
   AREAS,
   TYPES,

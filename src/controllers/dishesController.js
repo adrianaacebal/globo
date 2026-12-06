@@ -195,29 +195,5 @@ function deleteDish(req, res) {
   res.status(204).end();
 }
 
-// -------------------------------------------------------------------------------------
-// GET /menu?restaurant=McDonald's -> carta completa de la marca (la usa order.html)
-// CRUD: Read (devuelve todos los platos de una marca)
-// OJO: esta ruta NO esta bajo /api/dishes, se define en src/routes/checkout.js
-// Respuestas:
-//   200 OK          -> array con los platos de esa marca
-//   400 Bad Request -> no se ha enviado ?restaurant=
-//   404 Not Found   -> el nombre no corresponde a ninguna marca conocida
-// -------------------------------------------------------------------------------------
-function getMenu(req, res) {
-  // Leemos el parametro "restaurant" de la query (lo que va despues de ?restaurant=)
-  const { restaurant } = req.query;
-  // Si no llega, no es texto o esta vacio -> 400 (aqui se valida a mano, sin validator)
-  if (typeof restaurant !== "string" || !restaurant.trim()) {
-    return res.status(400).json({ errors: [{ field: "restaurant", message: "restaurant is required" }] });
-  }
-  // Convertimos el nombre que ve el usuario ("McDonald's") en la clave interna de marca
-  const brand = brandKeyFromName(restaurant);
-  // Si no corresponde a ninguna marca -> 404
-  if (!brand) return res.status(404).json({ error: "Restaurant not found" });
-  // Devolvemos (200) solo los platos de esa marca, usando filter
-  res.json(models.dishes.listByBrand(brand));
-}
-
-// Exportamos las funciones para que el router (src/routes/dishes.js y checkout.js) pueda usarlas
-module.exports = { listDishes, dishStats, getDish, createDish, replaceDish, updateDish, deleteDish, getMenu };
+// Exportamos las funciones para que el router (src/routes/dishes.js) pueda usarlas
+module.exports = { listDishes, dishStats, getDish, createDish, replaceDish, updateDish, deleteDish };

@@ -1,8 +1,31 @@
 // Layout: cabecera, menu lateral y pie de GLOBO (los de la plantilla de la marca),
 // iguales en todas las paginas. La pagina de cada direccion se dibuja en el <Outlet />.
+// El menu solo ensena lo que el usuario puede usar: las paginas de gestion, a los admins.
 import { startTransition } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+
+// Paginas de gestion (solo admins): direccion, icono y texto
+const MANAGE = [
+  ["restaurants", "🏪", "Manage restaurants"],
+  ["dishes", "🍽️", "Manage dishes"],
+  ["riders", "🛵", "Manage riders"],
+  ["coupons", "🏷️", "Manage coupons"],
+  ["orders", "🧾", "Manage orders"],
+  ["complaints", "📋", "Manage complaints"],
+  ["messages", "💬", "Manage messages"],
+];
+
+function Item({ to, icon, children, end }) {
+  return (
+    <li>
+      <NavLink to={to} end={end}>
+        <span className="nav-icon">{icon}</span>
+        {children}
+      </NavLink>
+    </li>
+  );
+}
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -41,19 +64,15 @@ export default function Layout() {
         <nav className="sidebar">
           <p className="sidebar-title">Menu</p>
           <ul>
-            <li>
-              <NavLink to="/" end>
-                <span className="nav-icon">🏠</span>Home
-              </NavLink>
-            </li>
+            <Item to="/" icon="🏠" end>
+              Home
+            </Item>
             {/* Estado de la sesion: quien ha entrado y el boton de salir, o los enlaces para entrar */}
             {user ? (
               <>
-                <li>
-                  <NavLink to="/account">
-                    <span className="nav-icon">👤</span>Hello, {user.name}
-                  </NavLink>
-                </li>
+                <Item to="/account" icon="👤">
+                  Hello, {user.name}
+                </Item>
                 <li>
                   <button type="button" className="link-button" onClick={handleLogout}>
                     Log out
@@ -62,18 +81,32 @@ export default function Layout() {
               </>
             ) : (
               <>
-                <li>
-                  <NavLink to="/login">
-                    <span className="nav-icon">👤</span>Log in
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/signup">
-                    <span className="nav-icon">✨</span>Sign up
-                  </NavLink>
-                </li>
+                <Item to="/login" icon="👤">
+                  Log in
+                </Item>
+                <Item to="/signup" icon="✨">
+                  Sign up
+                </Item>
               </>
             )}
+            <Item to="/order" icon="✉️">
+              Order online
+            </Item>
+            <Item to="/search" icon="📍">
+              Search for restaurants
+            </Item>
+            <Item to="/reviews" icon="⭐">
+              Reviews
+            </Item>
+            {user?.role === "admin" &&
+              MANAGE.map(([path, icon, text]) => (
+                <Item key={path} to={`/manage/${path}`} icon={icon}>
+                  {text}
+                </Item>
+              ))}
+            <Item to="/report" icon="⚠️">
+              Report a problem
+            </Item>
           </ul>
         </nav>
 
@@ -85,6 +118,7 @@ export default function Layout() {
       <footer>
         <p>Made by: Maria Cuadrado and Adriana Acebal</p>
         <p>&copy; 2026 GLOBO. All rights reserved.</p>
+        <Link to="/contact">Contact us</Link>
       </footer>
     </>
   );

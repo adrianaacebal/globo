@@ -47,13 +47,7 @@ second terminal:
     npm run dev              -> open http://localhost:5173
 
 Vite forwards every `/api` request to the API on port 3000 (`client/vite.config.js`), so the browser
-sees one origin and no CORS set-up is needed. So far it has the Part B pages: **Sign up** and **Log in**
-forms (each 400 error under its field, 401 and 409 as a message), the logged-in state in the menu
-(`Hello, <name>`) with a **Log out** button, and a protected **My account** page. `client/src/api.js` is
-the only place that calls `fetch`, and `client/src/context/AuthContext.jsx` shares the user,
-`login()`, `signup()` and `logout()`. The token is kept in `localStorage`, so a reload keeps you
-logged in; when the API answers 401 to a request with a token (it expired), the app logs out and
-goes to the login page. The other pages of `public/` move to React in Part C.
+sees one origin and no CORS set-up is needed. The React app is the whole web: see **Front end** below.
 
 ### Demo users
 
@@ -64,16 +58,15 @@ goes to the login page. The other pages of `public/` move to React in Part C.
 | Ana | ana@example.com | password789 | customer |
 | Carlos | carlos@example.com | password012 | customer |
 
-Only bcrypt hashes of these passwords are stored (`seed.sql`). On `login.html` type the name, the
-email and the password. The admin pages (`restaurants.html`, `dishes.html`…) can only create, edit and
-delete after logging in as Alice.
+Only bcrypt hashes of these passwords are stored (`seed.sql`). Log in as Alice to see the **Manage**
+pages in the menu; log in as Bob to order, write reviews and see an order history.
 
 ## Project structure
 
 ```
 src/
   server.js            starts the server (app.listen)
-  app.js               builds the Express app: middleware, routers, static files, 404, error handler
+  app.js               builds the Express app: middleware, routers, 404, error handler
   constants.js         fixed lists: brands, areas, types, categories, vehicles, statuses...
   utils.js             normalize (case/accent-insensitive), pickOption, countBy, round2
   pricing.js           welcome code (10 %) and delivery fee rules
@@ -81,18 +74,17 @@ src/
   db/migrate.js        runs the pending migrations (npm run db:migrate / db:reset)
   models/              the only code that runs SQL: one model per resource + usersModel.js;
                        index.js hands the connection to every model, sql.js has the shared CRUD
-  routes/              one thin router per resource + checkout.js (web order flow)
+  routes/              one thin router per resource + auth.js, checkout.js (order flow) and options.js
   controllers/         the logic of each resource + authController.js and checkoutController.js
   validators/          one schema per resource; common.js validates any body or query
   middleware/          logger, validateId (:id), auth (JWT: requireAuth, requireRole), errors (404, 409, 500)
-client/                the React app (Vite): api.js, context/AuthContext.jsx, components/, pages/
+client/                the React app (Vite), the whole web: see Front end below
 migrations/            001_init.sql (one table per resource), 002_users.sql, 003_user_orders.sql,
                        004_auth.sql (password_hash, role, reviews.user_id)
 seed.sql               demo rows: 30 restaurants, 38 dishes, 5 riders, 3 coupons, 10 orders,
                        10 reviews, 3 complaints, 3 messages and the demo users
 .env.example           the variable names of .env, with fake values
-public/                the web pages, CSS, images and browser scripts (public/js/)
-tests/                 Jest + Supertest tests (restaurants, dishes, complaints, messages, newResources)
+tests/                 Jest + Supertest tests (restaurants, dishes, complaints, messages, newResources, auth)
 postman/               Postman collection (see Postman below)
 MODEL.md               data model and CRUD build order (Session 5)
 starter_functions.js   Session 9 lab, part 1 (not used by the app)
@@ -172,7 +164,7 @@ that breaks a rule answers **409** (a repeated unique value, or deleting a resta
 | active | boolean | `true` or `false` |
 | orderType | closed set | `all` \| `delivery` \| `pickup` |
 
-An active coupon can be typed in the discount box of `order.html`.
+An active coupon can be typed in the discount box of the **Order online** page.
 
 ### orders
 
@@ -187,7 +179,7 @@ An active coupon can be typed in the discount box of `order.html`.
 | total | number | 0 to 1000, rounded to cents |
 | paid | boolean | `true` or `false` |
 
-Orders confirmed on `order.html` are also stored here with status `pending`.
+Orders confirmed on the **Order online** page are also stored here with status `pending`.
 
 ### reviews
 
@@ -202,7 +194,7 @@ Orders confirmed on `order.html` are also stored here with status `pending`.
 
 ### complaints
 
-Sent from `complaint.html` ("Report a problem") and managed in `complaints.html`.
+Sent from **Report a problem** (`/report`) and managed in **Manage complaints**.
 
 | Field | Type | Rules |
 |---|---|---|
@@ -218,7 +210,7 @@ Sent from `complaint.html` ("Report a problem") and managed in `complaints.html`
 
 ### messages
 
-Sent from `contact.html` and managed in `messages.html`.
+Sent from **Contact us** (`/contact`) and managed in **Manage messages**.
 
 | Field | Type | Rules |
 |---|---|---|
@@ -238,8 +230,8 @@ the user id and role and expires after 2 hours. We chose it over a session cooki
 
 - the server keeps no sessions: any request carries everything needed to check it, and a restart of
   the server does not log anybody out (the in-memory sessions of Practice 1 did);
-- the pages already sent `Authorization: Bearer` from `public/js/api.js`, and the React app (Part C)
-  will do the same from `src/api.js`, while Postman and the tests send the same header;
+- the Practice 1 pages already sent `Authorization: Bearer` from their `api.js`, and the React app
+  does the same from `client/src/api.js`, while Postman and the tests send the same header;
 - a header is not sent automatically by the browser, so there is no cross-site request forgery to
   protect against, as there would be with a cookie.
 
@@ -587,22 +579,20 @@ The other resources answer in exactly the same way. Below, one real request and 
 // DELETE /api/messages/4 -> 204 (empty body)
 ```
 
-## Web order flow (login, menu, order)
+## Order flow (checkout) and options
 
-These routes are not a resource: they are what `login.html`, `order.html` and the menu pages use.
-They live in `src/routes/checkout.js` (outside `/api`). Logging in returns a `token` (the same JWT as
-`/api/auth/login`); the browser keeps it and `apiRequest` sends it as `Authorization: Bearer <token>`.
-Routes marked 🔒 answer `401 { "error": "You need to log in", "needLogin": true }` without a valid token.
-Sessions are kept in memory, so after a restart users have to log in again.
+These routes are not a resource: they are what the **Order online** and **My account** pages use.
+They live in `src/routes/checkout.js`, under `/api/checkout`. Routes marked 🔒 need the JWT of
+`/api/auth/login` and answer `401 { "error": "You need to log in", "needLogin": true }` without a valid
+one. The menu of a brand is `GET /api/dishes?brand=telepizza`.
 
 | Method | Path | What it does | Success | Errors |
 |---|---|---|---|---|
-| POST | /login | `{ name, email, password }`. Unknown email → registers the user and gives a one-time welcome code `GLOBO-XXXXXX` (10 %). Known email → checks name and password. | 201 (new) / 200 | 400 (name, email, password ≥ 6 chars), 401 |
-| GET | /menu?restaurant=Telepizza | Full menu (dishes) of the brand | 200 | 400 (missing), 404 |
-| POST | /order 🔒 | `{ restaurant, location, type }`: checks the brand has a restaurant in that area | 201 | 400 (lists the available areas), 404 |
-| POST | /order/total | `{ restaurant, items: [{ dish, quantity }], type, travelMinutes, discountCode }`: price breakdown, saves nothing | 200 | 400, 404 (unknown dish) |
-| POST | /orders 🔒 | Same body + `password`, `location`, `payment`: confirms the order | 201 | 400, 401 (wrong password), 404 |
-| GET | /orders 🔒 | Order history of the logged-in user, newest first | 200 | 401 |
+| GET | /api/options | Every fixed list for the `<select>`s: `brands`, `areas`, `types`, `categories`, `orderTypes`, `vehicles`, `orderStatuses`, `couponOrderTypes`, `complaintTypes`, `complaintStatuses`, `messageSubjects`, `messageStatuses`, each `[{ value, label }]` | 200 | — |
+| POST | /api/checkout/order 🔒 | `{ restaurant, location, type }`: checks the brand has a restaurant in that area | 201 | 400 (lists the available areas), 404 |
+| POST | /api/checkout/order/total | `{ restaurant, items: [{ dish, quantity }], type, travelMinutes, discountCode }`: price breakdown, saves nothing | 200 | 400, 404 (unknown dish) |
+| POST | /api/checkout/orders 🔒 | Same body + `password`, `location`, `payment`: confirms the order | 201 | 400, 401 (wrong password), 404 |
+| GET | /api/checkout/orders 🔒 | Order history of the logged-in user, newest first | 200 | 401 |
 
 Price rules (`src/pricing.js`, `checkoutController.js`):
 
@@ -614,11 +604,11 @@ Price rules (`src/pricing.js`, `checkoutController.js`):
 
 A confirmed order is saved in the user's history (tables `user_orders` and `user_order_items`) and also created in
 `/api/orders` with status `pending`, `riderId: null` and `paid: true` only when paying by card, so it
-can be managed from `orders.html`.
+can be managed from **Manage orders**.
 
 ## Tests
 
-`npm test` runs 89 Jest + Supertest tests against the app (without opening a port, because
+`npm test` runs 90 Jest + Supertest tests against the app (without opening a port, because
 `src/app.js` does not call `listen`). `tests/setupEnv.js` sets `DATABASE_FILE=:memory:`, so every test
 file gets its own fresh database built from the migrations and the seed:
 
@@ -629,7 +619,7 @@ file gets its own fresh database built from the migrations and the seed:
 | `tests/complaints.test.js` | CRUD, filters, stats, default status, email in lower case, `createdAt` kept on PUT |
 | `tests/messages.test.js` | CRUD, filters, search, stats, default status, empty PATCH |
 | `tests/newResources.test.js` | CRUD of riders, coupons, orders and reviews; relations (400) and duplicate coupon (409); restaurant search, filters and `/stats` |
-| `tests/auth.test.js` | sign-up (hash stored, 400, 409), login (200, 401), `/api/auth/me` with a missing, forged or expired token (401), admin-only routes (401 / 403), review owner rules, old web login |
+| `tests/auth.test.js` | sign-up (hash stored, 400, 409), login (200, 401), `/api/auth/me` with a missing, forged or expired token (401), admin-only routes (401 / 403), review owner rules, `/api/options`, the checkout flow |
 
 The CRUD tests log in as the admin first (`tests/helpers.js`), because creating, editing and deleting need a token.
 
@@ -640,10 +630,10 @@ The CRUD tests log in as the admin first (`tests/helpers.js`), because creating,
 3. Open the collection → **Run** → run all folders in order.
 
 The collection variable `baseUrl` is `http://localhost:3000/api`, so every request reads
-`{{baseUrl}}/<resource>`; `siteUrl` (`http://localhost:3000`) is used for the login and order flow.
+`{{baseUrl}}/<resource>`; `siteUrl` (`http://localhost:3000`) is only used by `10. Errors`.
 It has 12 folders: `0. Health`, `0b. Auth` (sign-up, login, the protected `GET /auth/me`, and the
 401 and 403 cases), one CRUD folder per resource (`1. Restaurants` … `8. Messages`),
-`9. Login and orders` and `10. Errors` (unknown route, bad JSON, and `GET /src/app.js` returning 404
+`9. Sign up and order (checkout)` and `10. Errors` (unknown route, bad JSON, and `GET /src/app.js` returning 404
 to show the server code cannot be downloaded). Each CRUD folder creates an item first and saves its
 id in a variable (`restaurantId`, `riderId`…), then gets, replaces and deletes it. It also includes
 invalid POSTs showing the 400 error array, the filters and every `/stats`. Every request has tests
@@ -656,53 +646,58 @@ Postman's newer folder format by the Postman app. It is a shorter copy: folders 
 messages, no login/order flow, no errors folder) and complaints without PUT/PATCH/DELETE. Use the
 `.json` file for the full run.
 
-## Front end
+## Front end (Part C)
 
-The pages live in `public/` and are served by Express: open them at `http://localhost:3000`, never by
-double-clicking the file. `public/js/api.js` holds `apiRequest(method, path, body)`, the only place
-that calls `fetch`. Each page has its own script in `public/js/`.
+The web is the React app in `client/` (Vite). `public/` and its `express.static` were removed once the
+app did everything the Practice 1 pages did; they are still in the git history.
 
-| Page | Script | Endpoints |
+| Address | Page | API it uses |
 |---|---|---|
-| `restaurants.html` | `crud.js` + `restaurants.js` | `GET /api/restaurants?search=&brand=&area=&type=&delivery=`, `GET /api/restaurants/stats`, `POST`, `PUT /:id`, `DELETE /:id` |
-| `dishes.html` | `crud.js` + `dishes.js` | `/api/dishes` (list with filters, stats, POST, PUT, DELETE) |
-| `riders.html` | `crud.js` + `riders.js` | `/api/riders` (list with filters, stats, POST, PUT, DELETE) |
-| `coupons.html` | `crud.js` + `coupons.js` | `/api/coupons` (list with filters, stats, POST, PUT, DELETE) |
-| `orders.html` | `crud.js` + `orders.js` | `/api/orders` (list with filters, stats, POST, PUT, DELETE) |
-| `reviews.html` | `crud.js` + `reviews.js` | `/api/reviews` (list with filters, stats, POST, PUT, DELETE) |
-| `complaints.html` | `crud.js` + `complaints.js` | `/api/complaints` (list with filters, stats, POST, PUT, DELETE) |
-| `messages.html` | `crud.js` + `messages.js` | `/api/messages` (list with filters, stats, POST, PUT, DELETE) |
-| `complaint.html` | `sendForm.js` + `complaint.js` | `POST /api/complaints` |
-| `contact.html` | `sendForm.js` + `contact.js` | `POST /api/messages` |
-| `search.html` | `search.js` | `GET /api/restaurants?search=&area=&type=` (Leaflet map + list) |
-| `order.html` | `order.js` | `GET /api/restaurants`, `GET /menu`, `POST /order`, `POST /order/total`, `POST /orders` |
-| `login.html` | `login.js` | `POST /login`, `GET /orders` |
-| `burgers`, `pizza`, `sushi`, `vegan.html` | `menu.js` | `GET /menu?restaurant=` |
-| `index.html` | — | home page; its side menu links to every other page |
+| `/` | Home (was `index.html`) | — |
+| `/login`, `/signup` | Login and sign-up forms | `POST /api/auth/login`, `POST /api/auth/signup` |
+| `/account` 🔒 | Who is logged in, welcome code, order history | `GET /api/checkout/orders` |
+| `/order` 🔒 | Order online: restaurant and area, dishes, price, payment, tracker | `/api/options`, `/api/restaurants?brand=`, `/api/dishes?brand=`, `/api/checkout/...` |
+| `/search` | Leaflet map of the restaurants with search and filters | `GET /api/restaurants?search=&area=&type=` |
+| `/menu/:brand` | Menu of a brand (was `burgers`, `pizza`, `sushi`, `vegan.html`) | `GET /api/dishes?brand=` |
+| `/reviews` | Reviews: everybody reads, logged-in users write, owners edit | `/api/reviews` |
+| `/manage/restaurants`, `/dishes`, `/riders`, `/coupons`, `/orders`, `/complaints`, `/messages` | Admin pages: list with server filters, `/stats`, create, edit, delete | `/api/<resource>` |
+| `/report` | Report a problem | `POST /api/complaints` |
+| `/contact` | Contact us | `POST /api/messages` |
 
-`exercises.js` (Session 9 lab, part 2: FizzBuzz and other exercises) is loaded by `index.html`,
-`login.html`, `order.html` and `complaint.html`; it only prints to the browser console and does not
-change the page. Styles are in `public/css/styles.css` (the four menu pages also load
-`theme-burger.css`), dish photos in `public/images/`.
+🔒 = needs a login (the `Protected` component sends you to `/login` and back).
 
-`crud.js` is shared by the eight admin pages: it shows a loading, an error and an empty state, checks
-the form in the browser before sending it, shows each 400 message under its field, and updates the
-list after a create, edit or delete without reloading. Lists are built with `createElement` +
-`textContent` and shown with `replaceChildren`. Fixed lists (brands, areas, categories, vehicles,
-statuses…) are `<select>` elements in the HTML with exactly the values the validators accept.
+How it is built (`client/src/`):
+
+- `api.js` is the **only** place that calls `fetch`: it adds `/api`, sends the token, checks
+  `response.ok` and returns the JSON or throws an `ApiError` with the status and the errors by field.
+- `context/AuthContext.jsx` shares the user, `login()`, `signup()` and `logout()`; the token is kept
+  in `localStorage`, and a 401 with `needLogin` (expired token) logs out and goes to the login page.
+  `context/OptionsContext.jsx` loads `GET /api/options` once: **every `<select>` is filled from the
+  API**, including the fixed lists, and restaurants and riders come from `/api/restaurants` and `/api/riders`.
+- `pages/ResourcePage.jsx` + `resources.js` are the eight management pages (the React version of
+  `crud.js`): server-side search and filters (300 ms after typing stops), `/stats`, loading, error and
+  empty states, and each 400 message under its field.
+- What the user may not do is hidden: the **Manage** pages appear in the menu only for admins (a
+  customer who opens one sees it read-only), and a review shows Edit / Delete only to its owner or an
+  admin. The API still decides (401 / 403).
+- Hooks: `useState`, `useEffect` (with the `ignore` cleanup) and `useContext`, plus
+  **`useFetch`** (`hooks/useFetch.js`, our own hook: data, loading, error and `reload()` for one API
+  path), **`useRef`** (the Leaflet map and the debounce timers, which must survive renders without
+  causing them) and **`useReducer`** (the three steps of the order page).
+- Styles: `src/styles.css` is the stylesheet of Practice 1, imported in `main.jsx`; the dish photos
+  are in `client/public/images/`.
 
 ## Design decisions
 
 - **Invalid query parameters are rejected with 400**, with the same `{ errors: [ { field, message } ] }`
   shape as the body. Ignoring them would return the full list and the user would think the filter
   worked. Unknown query parameters are ignored, because they cannot be wrong.
-- **`express.static` is mounted after the `/api` routers and before the JSON 404 and the error
-  handler**, and only serves `public/`. API paths are matched first, so a file can never hide an
-  endpoint; unknown routes still reach the JSON 404; and the server code (`src/`) and the database
-  cannot be downloaded.
+- **The API serves only JSON.** Since Part C the pages are the React app, served by Vite in
+  development; Express answers `/api` and a JSON 404 for anything else, so the server code (`src/`)
+  and the database can never be downloaded.
 - **Searching and filtering happen on the server**: the browser only downloads the matching items,
   the rules (case and accent-insensitive search, valid values) live in one place, and `/stats` uses
-  exactly the same filters. Since Practice 2 the database does the filtering, and the pages did not change.
+  exactly the same filters. Since Practice 2 the database does the filtering (SQL `WHERE … LIKE ?`).
 - Orders, reviews and coupons check their relations in the controller (the restaurant or rider must
   exist, coupon codes are unique), because validators only look at the body, not at the data.
 

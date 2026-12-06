@@ -1,13 +1,11 @@
-// Home: the first page (Router lab, Step 3: this was App.jsx). It owns the list.
+// App: the top of the component tree. It owns the data.
 
 import List from "./List.jsx";
 // Step 14: About holds the HTML converted to JSX.
 import About from "./About.jsx";
-// Router lab, Step 3: UserList removed from here; the users have their own page.
 // Hooks lab, Step 15: useEffect as well as useState.
 import { useEffect, useState } from "react";
 
-// Router lab, Step 3: App renamed to Home.
 export default function Home() {
   // Hooks lab, Step 14: the array of items moved to public/items.json
   // (Vite serves it at http://localhost:5173/items.json).
@@ -47,7 +45,6 @@ export default function Home() {
     setItems(items.filter((item) => item.id !== id));
   }
 
-  // Router lab, Step 3: <section> instead of <main>; the <main> is in Layout.
   return (
     <section>
       {/* Step 5 */}

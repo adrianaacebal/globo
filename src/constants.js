@@ -54,7 +54,6 @@ const COMPLAINT_STATUSES = ["open", "in progress", "resolved"];
 const MESSAGE_SUBJECTS = ["order", "restaurant", "account", "other"];
 // Estados de un mensaje de contacto
 const MESSAGE_STATUSES = ["new", "read", "answered"];
-<<<<<<< HEAD
 // Formas de pago de un pedido de la web
 const PAYMENT_METHODS = ["cash", "card"];
 
@@ -62,15 +61,6 @@ const PAYMENT_METHODS = ["cash", "card"];
 // afuera": otros modulos pueden usarlo con require("./constants") o, por ejemplo,
 // const { AREAS } = require("../constants"). Ahora tambien se exporta
 // BRANDS (con los nombres para mostrar) lo usa GET /api/options para rellenar los <select>.
-=======
-// Estrellas de una opinion (de 1 a 5)
-const REVIEW_RATINGS = [1, 2, 3, 4, 5];
-
-// En Node cada archivo es un modulo (module). module.exports es lo que el archivo "saca
-// afuera": otros modulos pueden usarlo con require("./constants") o, por ejemplo,
-// const { AREAS } = require("../constants"). Lo que no se exporta queda privado: por eso
-// BRANDS (clave -> nombre) lo usa GET /api/options para ensenar los nombres en la web.
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
 // La forma { BRAND_KEYS, AREAS, ... } es un atajo de { BRAND_KEYS: BRAND_KEYS, AREAS: AREAS, ... }.
 module.exports = {
   BRANDS,
@@ -86,9 +76,5 @@ module.exports = {
   COMPLAINT_STATUSES,
   MESSAGE_SUBJECTS,
   MESSAGE_STATUSES,
-<<<<<<< HEAD
   PAYMENT_METHODS,
-=======
-  REVIEW_RATINGS,
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
 };

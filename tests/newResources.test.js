@@ -1,7 +1,6 @@
 // CRUD de riders, coupons, orders y reviews + filtros ?search= y ?delivery= del recurso principal
 const request = require("supertest");
 const app = require("../src/app");
-<<<<<<< HEAD
 const { bearer } = require("./helpers");
 
 // Practice 2: writing (and reading the admin-only resources) needs a token. These tests check the
@@ -9,14 +8,6 @@ const { bearer } = require("./helpers");
 let auth;
 beforeAll(async () => {
   auth = await bearer("admin");
-=======
-const { authHeader } = require("./helpers");
-
-// Since Part B, creating, editing and deleting need a login: these tests act as the admin (Alice).
-let admin;
-beforeAll(async () => {
-  admin = await authHeader();
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
 });
 
 const fields = (res) => res.body.errors.map((e) => e.field);
@@ -37,11 +28,7 @@ function crudSuite(path, valid, replacement, invalid, invalidFields) {
     });
 
     test("POST -> 201 + Location, then GET, PUT, DELETE", async () => {
-<<<<<<< HEAD
       const created = await request(app).post(path).set("Authorization", auth).send({ ...valid, id: 999, unknown: "x" });
-=======
-      const created = await request(app).post(path).set(admin).send({ ...valid, id: 999, unknown: "x" });
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
       expect(created.status).toBe(201);
       expect(created.body).not.toHaveProperty("unknown");
       expect(created.body.id).not.toBe(999);
@@ -50,41 +37,24 @@ function crudSuite(path, valid, replacement, invalid, invalidFields) {
       const read = await request(app).get(created.headers.location).set("Authorization", auth);
       expect(read.status).toBe(200);
 
-<<<<<<< HEAD
       const replaced = await request(app).put(created.headers.location).set("Authorization", auth).send(replacement);
       expect(replaced.status).toBe(200);
       expect(replaced.body).toMatchObject(replacement);
 
       const removed = await request(app).delete(created.headers.location).set("Authorization", auth);
-=======
-      const replaced = await request(app).put(created.headers.location).set(admin).send(replacement);
-      expect(replaced.status).toBe(200);
-      expect(replaced.body).toMatchObject(replacement);
-
-      const removed = await request(app).delete(created.headers.location).set(admin);
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
       expect(removed.status).toBe(204);
       expect((await request(app).get(created.headers.location).set("Authorization", auth)).status).toBe(404);
     });
 
     test("POST invalid -> 400 with every error at once", async () => {
-<<<<<<< HEAD
       const res = await request(app).post(path).set("Authorization", auth).send(invalid);
-=======
-      const res = await request(app).post(path).set(admin).send(invalid);
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
       expect(res.status).toBe(400);
       expect(fields(res)).toEqual(expect.arrayContaining(invalidFields));
     });
 
     test("PUT / DELETE an id that does not exist -> 404", async () => {
-<<<<<<< HEAD
       expect((await request(app).put(`${path}/9999`).set("Authorization", auth).send(valid)).status).toBe(404);
       expect((await request(app).delete(`${path}/9999`).set("Authorization", auth)).status).toBe(404);
-=======
-      expect((await request(app).put(`${path}/9999`).set(admin).send(valid)).status).toBe(404);
-      expect((await request(app).delete(`${path}/9999`).set(admin)).status).toBe(404);
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
     });
   });
 }
@@ -115,20 +85,15 @@ crudSuite(
 
 crudSuite(
   "/api/reviews",
-  // Since Part B the author is the logged-in user (Alice), never the "author" of the body.
-  { restaurantId: 4, rating: 4, comment: "Very good burgers.", verified: false },
-  { restaurantId: 5, rating: 2, comment: "Changed my mind.", verified: true },
-  { restaurantId: 0, rating: 6, comment: "no", verified: "true" },
-  ["restaurantId", "rating", "comment", "verified"]
+  { restaurantId: 4, author: "Test Author", rating: 4, comment: "Very good burgers.", verified: false },
+  { restaurantId: 5, author: "Test Author", rating: 2, comment: "Changed my mind.", verified: true },
+  { restaurantId: 0, author: "", rating: 6, comment: "no", verified: "true" },
+  ["restaurantId", "author", "rating", "comment", "verified"]
 );
 
 describe("Relations and duplicates", () => {
   test("a review for a restaurant that does not exist -> 400", async () => {
-<<<<<<< HEAD
     const res = await request(app).post("/api/reviews").set("Authorization", auth).send({
-=======
-    const res = await request(app).post("/api/reviews").set(admin).send({
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
       restaurantId: 9999, author: "Zoe", rating: 5, comment: "Great!", verified: false,
     });
     expect(res.status).toBe(400);
@@ -136,11 +101,7 @@ describe("Relations and duplicates", () => {
   });
 
   test("an order for a restaurant that does not exist -> 400", async () => {
-<<<<<<< HEAD
     const res = await request(app).post("/api/orders").set("Authorization", auth).send({
-=======
-    const res = await request(app).post("/api/orders").set(admin).send({
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
       customer: "Zoe", restaurantId: 9999, riderId: null, type: "pickup", status: "pending", total: 5, paid: false,
     });
     expect(res.status).toBe(400);
@@ -148,11 +109,7 @@ describe("Relations and duplicates", () => {
   });
 
   test("a coupon code that already exists -> 409", async () => {
-<<<<<<< HEAD
     const res = await request(app).post("/api/coupons").set("Authorization", auth).send({ code: "globo20", percent: 5, active: true, orderType: "all" });
-=======
-    const res = await request(app).post("/api/coupons").set(admin).send({ code: "globo20", percent: 5, active: true, orderType: "all" });
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
     expect(res.status).toBe(409);
   });
 });

@@ -18,7 +18,7 @@ function validateId(req, res, next, value) {
     return res.status(400).json({ errors: [{ field: "id", message: "id must be a positive integer" }] });
   }
   // El id es valido: lo convertimos de texto a numero y lo guardamos en req.id.
-  // Los controladores usan req.id (por ejemplo models.restaurants.findById(req.id)).
+  // Los controladores usan req.id (por ejemplo store.restaurants.findById(req.id)).
   req.id = Number(value);
   // Pasamos a la siguiente pieza: el controlador de la ruta.
   next();

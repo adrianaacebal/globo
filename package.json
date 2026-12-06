@@ -1,11 +1,7 @@
 {
   "name": "globo",
   "version": "1.0.0",
-<<<<<<< HEAD
   "description": "GLOBO food ordering - Practice 2 (Express + SQLite API, JWT auth, React front end in client/)",
-=======
-  "description": "GLOBO food ordering - Practice 2 (Express API + SQLite + React)",
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
   "private": true,
   "main": "src/server.js",
   "scripts": {
@@ -13,19 +9,12 @@
     "dev": "node --env-file=.env --watch src/server.js",
     "db:migrate": "node --env-file=.env src/db/migrate.js",
     "db:reset": "node --env-file=.env src/db/migrate.js --reset",
-<<<<<<< HEAD
     "client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",
     "test": "jest"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
-=======
-    "test": "jest"
-  },
-  "dependencies": {
-    "bcryptjs": "^3.0.3",
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
     "better-sqlite3": "^13.2.0",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3"
@@ -40,11 +29,7 @@
       "<rootDir>/tests"
     ],
     "setupFiles": [
-<<<<<<< HEAD
       "<rootDir>/tests/setup.js"
-=======
-      "<rootDir>/tests/setupEnv.js"
->>>>>>> a52d22ed40665fb96e5fd5e28a14ea225bce99a8
     ]
   }
 }

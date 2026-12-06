@@ -7,6 +7,7 @@ import Layout from "./Layout.jsx";
 import UserDetail from "./UserDetail.jsx";
 import Login from "./Login.jsx";
 import Protected from "./Protected.jsx";
+import ItemPage from "./ItemPage.jsx";
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
             </Protected>
           }
         />
+        <Route path="list/:id" element={<ItemPage />} />
         <Route path="login" element={<Login />} />
         <Route path="*" element={<p>Page not found.</p>} />
       </Route>

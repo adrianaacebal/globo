@@ -2,6 +2,7 @@
 
 // Step 5: useEffect added to the import.
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 // Step 7 / Step 8 / Step 9: the right address (the broken ones were only for testing).
 const USERS_URL = "https://jsonplaceholder.typicode.com/users";
@@ -74,7 +75,7 @@ export default function UserList() {
       <ul>
         {users.map((user) => (
           <li key={user.id}>
-            {user.name} — {user.email}
+            <Link to={`/users/${user.id}`}>{user.name}</Link> — {user.email}
           </li>
         ))}
       </ul>

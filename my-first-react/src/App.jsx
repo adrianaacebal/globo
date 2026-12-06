@@ -1,64 +1,39 @@
-// App: the top of the component tree. It owns the data.
+// App: chooses which page to show for the address in the browser.
 
-import List from "./List.jsx";
-// Step 14: About holds the HTML converted to JSX.
-import About from "./About.jsx";
-// Hooks lab, Step 1: the list of users loaded from an API.
+import { Route, Routes } from "react-router-dom";
+import Home from "./Home.jsx";
 import UserList from "./UserList.jsx";
-// Hooks lab, Step 15: useEffect as well as useState.
-import { useEffect, useState } from "react";
+import Layout from "./Layout.jsx";
+import UserDetail from "./UserDetail.jsx";
+import Login from "./Login.jsx";
+import Protected from "./Protected.jsx";
+import ItemPage from "./ItemPage.jsx";
 
 export default function App() {
-  // Hooks lab, Step 14: the array of items moved to public/items.json
-  // (Vite serves it at http://localhost:5173/items.json).
-
-  // Hooks lab, Step 15: three pieces of state instead of the hardcoded array.
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Hooks lab, Step 15: load the list from the file, with the ignore cleanup of Step 13.
-  useEffect(() => {
-    let ignore = false;
-    // The address starts with / and has no domain: same server as the page.
-    // Hooks lab, Step 16: "/item.json" answers 200 with index.html, so res.json()
-    // fails with "Unexpected token '<', "<!doctype "...". Keep "/items.json".
-    fetch("/items.json")
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (!ignore) setItems(data);
-      })
-      .catch((err) => {
-        if (!ignore) setError(err.message);
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  // Step 21: filter returns a new array without that item (never splice/push).
-  function handleRemove(id) {
-    setItems(items.filter((item) => item.id !== id));
-  }
-
   return (
-    <main>
-      {/* Step 5 */}
-      <h1>GLOBO</h1>
-      {/* Step 14 */}
-      <About />
-      {/* Hooks lab, Step 15: three lines with && so the title and About stay on screen. */}
-      {loading && <p>Loading the list…</p>}
-      {error && <p role="alert">Could not load the list ({error}).</p>}
-      {!loading && !error && <List items={items} onRemove={handleRemove} />}
-      {/* Hooks lab, Step 1: at the end of <main>, under the list. */}
-      <UserList />
-    </main>
+    <Routes>
+      <Route path="/" element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="users" element={<UserList />} />
+        <Route
+          path="users/:id"
+          element={
+            <Protected>
+              <UserDetail />
+            </Protected>
+          }
+        />
+        <Route
+          path="list/:id"
+          element={
+            <Protected>
+              <ItemPage />
+            </Protected>
+          }
+        />
+        <Route path="login" element={<Login />} />
+        <Route path="*" element={<p>Page not found.</p>} />
+      </Route>
+    </Routes>
   );
 }

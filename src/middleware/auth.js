@@ -49,7 +49,8 @@ function userFromToken(req) {
 function requireAuth(req, res, next) {
   const user = userFromToken(req);
   if (!user) {
-    // needLogin: the pages of public/ use it to send the user to login.html.
+    // needLogin: the React app uses it to tell an expired session from other 401s
+    // (e.g. a wrong password) and send the user to the login page.
     return res.status(401).json({ error: "You need to log in", needLogin: true });
   }
   req.user = user;

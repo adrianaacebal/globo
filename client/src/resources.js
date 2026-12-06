@@ -25,7 +25,6 @@ const yesNo = (yes, no) => [
   { value: "true", label: yes },
   { value: "false", label: no },
 ];
-const RATINGS = [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${"⭐".repeat(n)} ${n}` }));
 const search = (label, placeholder) => ({ name: "search", label, type: "search", placeholder });
 
 export const RESOURCES = {
@@ -204,13 +203,13 @@ export const RESOURCES = {
     filters: [
       search("Text", "e.g. cold"),
       { name: "restaurantId", label: "Restaurant", type: "select", options: "restaurants", placeholder: "All restaurants" },
-      { name: "rating", label: "Rating", type: "select", options: RATINGS, placeholder: "Any rating" },
+      { name: "rating", label: "Rating", type: "select", options: "ratings", placeholder: "Any rating" },
       { name: "verified", label: "Verified", type: "select", options: yesNo("✅ Verified", "❔ Not verified"), placeholder: "All" },
     ],
     // No hay campo "author": el autor es el usuario conectado (lo pone la API con el token)
     fields: [
       { name: "restaurantId", label: "Restaurant", type: "select", options: "restaurants", placeholder: "Select a restaurant" },
-      { name: "rating", label: "Rating", type: "select", options: RATINGS, placeholder: "Select a rating" },
+      { name: "rating", label: "Rating", type: "select", options: "ratings", placeholder: "Select a rating" },
       { name: "comment", label: "Comment", type: "textarea", placeholder: "At least 3 characters" },
       { name: "verified", label: "I ordered there with GLOBO", type: "checkbox", default: false },
     ],

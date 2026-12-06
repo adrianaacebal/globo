@@ -30,6 +30,8 @@ const OPTIONS = {
   complaintStatuses: list(C.COMPLAINT_STATUSES),
   messageSubjects: list(C.MESSAGE_SUBJECTS),
   messageStatuses: list(C.MESSAGE_STATUSES),
+  // De 5 a 1 estrellas: { value: "5", label: "⭐⭐⭐⭐⭐ 5" }
+  ratings: [...C.REVIEW_RATINGS].reverse().map((n) => ({ value: String(n), label: `${"⭐".repeat(n)} ${n}` })),
 };
 
 const router = express.Router();

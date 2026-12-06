@@ -9,7 +9,7 @@
 //   server.js (arranca)  ->  app.js (configura Express)  ->  middleware (json, logger...)
 //   ->  routes/ (que URL va a que funcion)  ->  controllers/ (la logica de cada peticion)
 //   ->  validators/ (comprueban que los datos que llegan son correctos)
-//   ->  data/store.js (donde se guardan y leen los datos)  ->  respuesta JSON al cliente.
+//   ->  models/ (el SQL de cada tabla)  ->  base de datos SQLite  ->  respuesta JSON al cliente.
 //
 // Por que separar server.js y app.js: los tests (carpeta tests/, con supertest) importan
 // app.js directamente y hacen peticiones sin abrir un puerto de verdad.

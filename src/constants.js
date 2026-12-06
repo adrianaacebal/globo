@@ -54,6 +54,8 @@ const COMPLAINT_STATUSES = ["open", "in progress", "resolved"];
 const MESSAGE_SUBJECTS = ["order", "restaurant", "account", "other"];
 // Estados de un mensaje de contacto
 const MESSAGE_STATUSES = ["new", "read", "answered"];
+// Estrellas de una opinion (de 1 a 5)
+const REVIEW_RATINGS = [1, 2, 3, 4, 5];
 
 // En Node cada archivo es un modulo (module). module.exports es lo que el archivo "saca
 // afuera": otros modulos pueden usarlo con require("./constants") o, por ejemplo,
@@ -74,4 +76,5 @@ module.exports = {
   COMPLAINT_STATUSES,
   MESSAGE_SUBJECTS,
   MESSAGE_STATUSES,
+  REVIEW_RATINGS,
 };

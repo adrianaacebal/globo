@@ -15,6 +15,7 @@
 //   - GET    /api/reviews?...   y   GET /api/reviews/stats?...  -> filtros de la query
 // Si algo esta mal, el controlador responde 400 con la lista de errores.
 // Este validator no necesita ninguna constante de constants.js (no tiene campos tipo option).
+const { REVIEW_RATINGS } = require("../constants");
 const { validateBody, validateQuery } = require("./common");
 
 // ---------- Schema del BODY (POST / PUT / PATCH) ----------
@@ -25,7 +26,7 @@ const reviewSchema = {
   // author: texto de 2 a 40 caracteres (quien escribe la opinion)
   author: { type: "text", min: 2, max: 40 },
   // rating: numero ENTERO entre 1 y 5
-  rating: { type: "number", min: 1, max: 5, integer: true },   // de 1 a 5 estrellas
+  rating: { type: "number", min: Math.min(...REVIEW_RATINGS), max: Math.max(...REVIEW_RATINGS), integer: true },   // de 1 a 5 estrellas
   // comment: texto de 3 a 300 caracteres
   comment: { type: "text", min: 3, max: 300 },
   // verified: true o false

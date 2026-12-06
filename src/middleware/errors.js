@@ -10,7 +10,8 @@
 //   201 Created       -> se ha creado algo nuevo (POST).
 //   204 No Content    -> todo bien pero sin body (por ejemplo al borrar con DELETE).
 //   400 Bad Request   -> el cliente mando datos incorrectos (JSON roto, campo invalido...).
-//   401 Unauthorized  -> hace falta iniciar sesion (ver requireUser.js).
+//   401 Unauthorized  -> hace falta iniciar sesion (ver auth.js).
+//   403 Forbidden     -> hay sesion, pero ese usuario no puede hacerlo (ver auth.js).
 //   404 Not Found     -> no existe esa ruta o ese elemento.
 //   409 Conflict      -> choca con algo que ya existe (por ejemplo, un cupon repetido).
 //   500 Internal Server Error -> fallo inesperado en NUESTRO codigo.

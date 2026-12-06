@@ -588,7 +588,7 @@ one. The menu of a brand is `GET /api/dishes?brand=telepizza`.
 
 | Method | Path | What it does | Success | Errors |
 |---|---|---|---|---|
-| GET | /api/options | Every fixed list for the `<select>`s: `brands`, `areas`, `types`, `categories`, `orderTypes`, `vehicles`, `orderStatuses`, `couponOrderTypes`, `complaintTypes`, `complaintStatuses`, `messageSubjects`, `messageStatuses`, each `[{ value, label }]` | 200 | — |
+| GET | /api/options | Every fixed list for the `<select>`s: `brands`, `areas`, `types`, `categories`, `orderTypes`, `vehicles`, `orderStatuses`, `couponOrderTypes`, `complaintTypes`, `complaintStatuses`, `messageSubjects`, `messageStatuses`, `ratings`, each `[{ value, label }]` | 200 | — |
 | POST | /api/checkout/order 🔒 | `{ restaurant, location, type }`: checks the brand has a restaurant in that area | 201 | 400 (lists the available areas), 404 |
 | POST | /api/checkout/order/total | `{ restaurant, items: [{ dish, quantity }], type, travelMinutes, discountCode }`: price breakdown, saves nothing | 200 | 400, 404 (unknown dish) |
 | POST | /api/checkout/orders 🔒 | Same body + `password`, `location`, `payment`: confirms the order | 201 | 400, 401 (wrong password), 404 |
@@ -641,10 +641,9 @@ invalid POSTs showing the 400 error array, the filters and every `/stats`. Every
 it as a Bearer token in every request (its **Authorization** tab), and the requests that must run
 without a login use **No Auth**.
 
-`postman/collections/Globo API/` (plus `postman/globals/` and `.postman/`) is the same API saved in
-Postman's newer folder format by the Postman app. It is a shorter copy: folders 0–7 only (no
-messages, no login/order flow, no errors folder) and complaints without PUT/PATCH/DELETE. Use the
-`.json` file for the full run.
+`postman/collections/Globo API/` (plus `postman/globals/` and `.postman/`) is an older, shorter copy
+saved by the Postman app in its folder format during Practice 1: it has no auth requests, so its create,
+edit and delete requests now answer 401. Use `postman/globo.postman_collection.json`.
 
 ## Front end (Part C)
 

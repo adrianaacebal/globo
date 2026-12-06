@@ -41,6 +41,9 @@ const c = require("../controllers/restaurantsController");
 // dejar pasar la peticion (next()) o cortarla respondiendo un error.
 // Este comprueba que el :id de la URL sea un numero entero positivo.
 const validateId = require("../middleware/validateId");
+// Parte B: requireAuth -> 401 si no hay login · requireRole("admin") -> 403 si no es admin
+const { requireAuth, requireRole } = require("../middleware/auth");
+const admin = [requireAuth, requireRole("admin")];
 
 // Creamos el Router: es como una "mini aplicacion" de Express que solo contiene
 // rutas. Luego app.js lo engancha bajo /api/restaurants. Asi cada recurso tiene su
@@ -72,19 +75,19 @@ router.get("/:id", c.getRestaurant);
 // Los datos llegan en el body como JSON, p. ej. { "name": "...", "brand": "mcdonalds", "area": "Centro", ... }
 // El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createRestaurant.
-router.post("/", c.createRestaurant);
+router.post("/", ...admin, c.createRestaurant);
 // PUT /api/restaurants/:id -> sustituir el restaurante ENTERO (CRUD: Update).
 // Hay que mandar todos los campos obligatorios: lo que no se mande se pierde.
 // 200 si va bien, 400 si los datos no son validos, 404 si no existe. Funcion: replaceRestaurant.
-router.put("/:id", c.replaceRestaurant);
+router.put("/:id", ...admin, c.replaceRestaurant);
 // PATCH /api/restaurants/:id -> modificar solo ALGUNOS campos (CRUD: Update).
 // Ej.: { "delivery": false } cambia ese campo y deja el resto igual.
 // Diferencia con PUT: PUT reemplaza todo, PATCH solo lo que envias. Funcion: updateRestaurant.
-router.patch("/:id", c.updateRestaurant);
+router.patch("/:id", ...admin, c.updateRestaurant);
 // DELETE /api/restaurants/:id -> borrar un restaurante (CRUD: Delete).
 // Responde 204 (No Content: ha ido bien pero no hay nada que devolver) o 404.
 // Funcion: deleteRestaurant.
-router.delete("/:id", c.deleteRestaurant);
+router.delete("/:id", ...admin, c.deleteRestaurant);
 
 // Exportamos el router para que app.js pueda importarlo con require(...)
 // y montarlo con app.use("/api/restaurants", ...).

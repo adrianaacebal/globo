@@ -3,7 +3,7 @@
 -- =====================================================================================
 -- The ids are written by hand, so the foreign keys below (restaurant_id, rider_id)
 -- always point at the right rows. Booleans are 1 (true) and 0 (false).
--- Demo users: see README.md. Their passwords are plain text until Part B hashes them.
+-- Demo users and their passwords: see README.md (only bcrypt hashes are stored here).
 -- =====================================================================================
 
 -- 30 restaurants: 5 brands in 7 areas of Madrid
@@ -107,18 +107,26 @@ INSERT INTO orders (id, customer, restaurant_id, rider_id, type, status, total, 
   (9, 'Alice', 1, 4, 'delivery', 'delivered', 11.3, 1),
   (10, 'Bob', 4, NULL, 'pickup', 'delivered', 8.7, 1);
 
--- Reviews (restaurant_id -> restaurants.id)
-INSERT INTO reviews (id, restaurant_id, author, rating, comment, verified) VALUES
-  (1, 4, 'Alice', 5, 'Fast and hot, the Big Mac was perfect.', 1),
-  (2, 4, 'Carlos', 3, 'Good food but the delivery took a while.', 1),
-  (3, 12, 'Ana', 4, 'Fresh sushi and friendly staff.', 0),
-  (4, 20, 'Bob', 2, 'The pizza arrived cold.', 1),
-  (5, 29, 'Lucía', 5, 'Best vegan burger in Madrid!', 0),
-  (6, 6, 'Carlos', 4, 'Quick delivery, everything was warm.', 1),
-  (7, 12, 'Alice', 5, 'The California roll is a must.', 1),
-  (8, 17, 'Ana', 1, 'They cancelled my order without telling me.', 1),
-  (9, 22, 'Carlos', 4, 'Generous pizzas and fair prices.', 1),
-  (10, 1, 'Bob', 3, 'Average Whopper, but the fries were great.', 0);
+-- Demo users. password_hash is the bcrypt hash (cost 10) of the password in README.md:
+-- the passwords themselves are never stored. Alice is the admin; the others are customers.
+INSERT INTO users (id, name, email, password_hash, role) VALUES
+  (1, 'Alice', 'alice@example.com', '$2b$10$W3GNrnxxccVV1B2qv9ep9Owm6ZUCU/K2/vBWVn78CezogETpgDmsG', 'admin'),
+  (2, 'Bob', 'bob@example.com', '$2b$10$9XugTzIj2bBuOX4quSoBiO/7nH9eQFI5hA/pLiEcb8Ub.4XFWWbhG', 'customer'),
+  (3, 'Ana', 'ana@example.com', '$2b$10$mzlXNUS0ynmaqTHXjwTvWOhniAcrN4LNT7hpXrIyQ1EYfYW4Y4Euy', 'customer'),
+  (4, 'Carlos', 'carlos@example.com', '$2b$10$fpOEFUh6IyA/MWYY0CMYsu4RU1DtvZFz9l9X5v0.modpBUhZ9fYrq', 'customer');
+
+-- Reviews (restaurant_id -> restaurants.id, user_id -> users.id: the owner; NULL if the author has no account)
+INSERT INTO reviews (id, restaurant_id, user_id, author, rating, comment, verified) VALUES
+  (1, 4, 1, 'Alice', 5, 'Fast and hot, the Big Mac was perfect.', 1),
+  (2, 4, 4, 'Carlos', 3, 'Good food but the delivery took a while.', 1),
+  (3, 12, 3, 'Ana', 4, 'Fresh sushi and friendly staff.', 0),
+  (4, 20, 2, 'Bob', 2, 'The pizza arrived cold.', 1),
+  (5, 29, NULL, 'Lucía', 5, 'Best vegan burger in Madrid!', 0),
+  (6, 6, 4, 'Carlos', 4, 'Quick delivery, everything was warm.', 1),
+  (7, 12, 1, 'Alice', 5, 'The California roll is a must.', 1),
+  (8, 17, 3, 'Ana', 1, 'They cancelled my order without telling me.', 1),
+  (9, 22, 4, 'Carlos', 4, 'Generous pizzas and fair prices.', 1),
+  (10, 1, 2, 'Bob', 3, 'Average Whopper, but the fries were great.', 0);
 
 -- Complaints
 INSERT INTO complaints (id, name, email, brand, type, date, message, status, created_at) VALUES
@@ -132,9 +140,3 @@ INSERT INTO messages (id, name, email, subject, message, status, created_at) VAL
   (2, 'Lucia', 'lucia@example.com', 'restaurant', 'Will you add more restaurants in Retiro soon?', 'read', '2026-11-04T17:30:00.000Z'),
   (3, 'Pedro', 'pedro@example.com', 'order', 'Can I schedule an order for tomorrow at lunch time?', 'new', '2026-11-07T09:15:00.000Z');
 
--- Demo users
-INSERT INTO users (id, name, email, password, discount_code, discount_used) VALUES
-  (1, 'Alice', 'alice@example.com', 'password123', NULL, 0),
-  (2, 'Bob', 'bob@example.com', 'password456', NULL, 0),
-  (3, 'Ana', 'ana@example.com', 'password789', NULL, 0),
-  (4, 'Carlos', 'carlos@example.com', 'password012', NULL, 0);

@@ -36,6 +36,9 @@ const express = require("express");
 // dejar pasar la peticion (next()) o cortarla respondiendo un error.
 // Este comprueba que el :id de la URL sea un numero entero positivo.
 const validateId = require("../middleware/validateId");
+// Parte B: requireAuth -> 401 si no hay login · requireRole("admin") -> 403 si no es admin
+const { requireAuth, requireRole } = require("../middleware/auth");
+const admin = [requireAuth, requireRole("admin")];
 // Importamos el controlador de este recurso y lo llamamos "c" para abreviar.
 // "c" es un objeto con todas sus funciones: c.list..., c.get..., c.create..., etc.
 // Cada funcion del controlador recibe (req, res): req = la peticion que llega
@@ -73,19 +76,19 @@ router.get("/:id", c.getMessage);
 // Los datos llegan en el body como JSON, p. ej. { "name": "Pedro", "email": "...", "subject": "order", "message": "..." }
 // El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createMessage.
-router.post("/", c.createMessage);
+router.post("/", c.createMessage); // publico: lo envia el formulario de la web sin login
 // PUT /api/messages/:id -> sustituir el mensaje ENTERO (CRUD: Update).
 // Hay que mandar todos los campos obligatorios: lo que no se mande se pierde.
 // 200 si va bien, 400 si los datos no son validos, 404 si no existe. Funcion: replaceMessage.
-router.put("/:id", c.replaceMessage);
+router.put("/:id", ...admin, c.replaceMessage);
 // PATCH /api/messages/:id -> modificar solo ALGUNOS campos (CRUD: Update).
 // Ej.: { "status": "answered" } cambia ese campo y deja el resto igual.
 // Diferencia con PUT: PUT reemplaza todo, PATCH solo lo que envias. Funcion: updateMessage.
-router.patch("/:id", c.updateMessage);
+router.patch("/:id", ...admin, c.updateMessage);
 // DELETE /api/messages/:id -> borrar un mensaje (CRUD: Delete).
 // Responde 204 (No Content: ha ido bien pero no hay nada que devolver) o 404.
 // Funcion: deleteMessage.
-router.delete("/:id", c.deleteMessage);
+router.delete("/:id", ...admin, c.deleteMessage);
 
 // Exportamos el router para que app.js pueda importarlo con require(...)
 // y montarlo con app.use("/api/messages", ...).

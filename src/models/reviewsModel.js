@@ -1,7 +1,15 @@
 // reviewsModel.js  ->  the SQL of the reviews table.
 const { crud, where, countGroups, searchParam } = require("./sql");
 
-const FIELDS = { restaurantId: "restaurant_id", author: "author", rating: "rating", comment: "comment", verified: "verified" };
+// userId: the owner of the review (the user who wrote it), set from the login token.
+const FIELDS = {
+  restaurantId: "restaurant_id",
+  userId: "user_id",
+  author: "author",
+  rating: "rating",
+  comment: "comment",
+  verified: "verified",
+};
 
 module.exports = function reviewsModel(db) {
   const base = crud(db, "reviews", FIELDS, ["verified"]);

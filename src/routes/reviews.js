@@ -36,6 +36,9 @@ const express = require("express");
 // dejar pasar la peticion (next()) o cortarla respondiendo un error.
 // Este comprueba que el :id de la URL sea un numero entero positivo.
 const validateId = require("../middleware/validateId");
+// Parte B: requireAuth -> 401 si no hay login. Que solo el dueno (o un admin) edite o borre
+// una opinion lo comprueba el controlador (403), porque necesita leer la opinion.
+const { requireAuth } = require("../middleware/auth");
 // Importamos el controlador de este recurso y lo llamamos "c" para abreviar.
 // "c" es un objeto con todas sus funciones: c.list..., c.get..., c.create..., etc.
 // Cada funcion del controlador recibe (req, res): req = la peticion que llega
@@ -73,19 +76,19 @@ router.get("/:id", c.getReview);
 // Los datos llegan en el body como JSON, p. ej. { "restaurantId": 4, "author": "Alice", "rating": 5, ... }
 // El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createReview.
-router.post("/", c.createReview);
+router.post("/", requireAuth, c.createReview);
 // PUT /api/reviews/:id -> sustituir la opinion ENTERO (CRUD: Update).
 // Hay que mandar todos los campos obligatorios: lo que no se mande se pierde.
 // 200 si va bien, 400 si los datos no son validos, 404 si no existe. Funcion: replaceReview.
-router.put("/:id", c.replaceReview);
+router.put("/:id", requireAuth, c.replaceReview);
 // PATCH /api/reviews/:id -> modificar solo ALGUNOS campos (CRUD: Update).
 // Ej.: { "verified": true } cambia ese campo y deja el resto igual.
 // Diferencia con PUT: PUT reemplaza todo, PATCH solo lo que envias. Funcion: updateReview.
-router.patch("/:id", c.updateReview);
+router.patch("/:id", requireAuth, c.updateReview);
 // DELETE /api/reviews/:id -> borrar una opinion (CRUD: Delete).
 // Responde 204 (No Content: ha ido bien pero no hay nada que devolver) o 404.
 // Funcion: deleteReview.
-router.delete("/:id", c.deleteReview);
+router.delete("/:id", requireAuth, c.deleteReview);
 
 // Exportamos el router para que app.js pueda importarlo con require(...)
 // y montarlo con app.use("/api/reviews", ...).

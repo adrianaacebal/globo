@@ -42,6 +42,8 @@ const ordersRouter = require("./routes/orders");
 const reviewsRouter = require("./routes/reviews");
 const complaintsRouter = require("./routes/complaints");
 const messagesRouter = require("./routes/messages");
+// Parte B: registro, login y "quien soy" (/api/auth/signup, /login, /me).
+const authRouter = require("./routes/auth");
 // El router "checkout" no es del API /api: tiene las rutas que usa la web para entrar y pedir.
 const checkoutRouter = require("./routes/checkout");
 
@@ -85,6 +87,7 @@ app.use("/api/orders", ordersRouter);
 app.use("/api/reviews", reviewsRouter);
 app.use("/api/complaints", complaintsRouter);
 app.use("/api/messages", messagesRouter);
+app.use("/api/auth", authRouter);
 
 // --- Rutas del flujo de la web: /login, /menu, /order, /order/total y /orders (historial del usuario) ---
 // Se monta en "/" porque estas URLs no llevan prefijo. Si la URL no coincide con ninguna de

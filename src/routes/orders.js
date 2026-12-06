@@ -36,6 +36,9 @@ const express = require("express");
 // dejar pasar la peticion (next()) o cortarla respondiendo un error.
 // Este comprueba que el :id de la URL sea un numero entero positivo.
 const validateId = require("../middleware/validateId");
+// Parte B: requireAuth -> 401 si no hay login · requireRole("admin") -> 403 si no es admin
+const { requireAuth, requireRole } = require("../middleware/auth");
+const admin = [requireAuth, requireRole("admin")];
 // Importamos el controlador de este recurso y lo llamamos "c" para abreviar.
 // "c" es un objeto con todas sus funciones: c.list..., c.get..., c.create..., etc.
 // Cada funcion del controlador recibe (req, res): req = la peticion que llega
@@ -73,19 +76,19 @@ router.get("/:id", c.getOrder);
 // Los datos llegan en el body como JSON, p. ej. { "customer": "Alice", "restaurantId": 4, "type": "delivery", ... }
 // El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createOrder.
-router.post("/", c.createOrder);
+router.post("/", ...admin, c.createOrder);
 // PUT /api/orders/:id -> sustituir el pedido ENTERO (CRUD: Update).
 // Hay que mandar todos los campos obligatorios: lo que no se mande se pierde.
 // 200 si va bien, 400 si los datos no son validos, 404 si no existe. Funcion: replaceOrder.
-router.put("/:id", c.replaceOrder);
+router.put("/:id", ...admin, c.replaceOrder);
 // PATCH /api/orders/:id -> modificar solo ALGUNOS campos (CRUD: Update).
 // Ej.: { "status": "delivered" } cambia ese campo y deja el resto igual.
 // Diferencia con PUT: PUT reemplaza todo, PATCH solo lo que envias. Funcion: updateOrder.
-router.patch("/:id", c.updateOrder);
+router.patch("/:id", ...admin, c.updateOrder);
 // DELETE /api/orders/:id -> borrar un pedido (CRUD: Delete).
 // Responde 204 (No Content: ha ido bien pero no hay nada que devolver) o 404.
 // Funcion: deleteOrder.
-router.delete("/:id", c.deleteOrder);
+router.delete("/:id", ...admin, c.deleteOrder);
 
 // Exportamos el router para que app.js pueda importarlo con require(...)
 // y montarlo con app.use("/api/orders", ...).

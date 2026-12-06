@@ -22,15 +22,17 @@
 //   los precios en su propia carta (models.dishes) y hace las cuentas. Lo mismo con los descuentos:
 //   el servidor comprueba que el codigo existe y que se puede usar.
 //
-// req.user: en las rutas protegidas (router.post("/order", requireUser, createOrder)) el
-//   middleware requireUser se ejecuta ANTES del controlador. Lee el token de la cabecera
+// req.user: en las rutas protegidas (router.post("/order", requireAuth, createOrder)) el
+//   middleware requireAuth se ejecuta ANTES del controlador. Lee el token de la cabecera
 //   Authorization; si no hay token valido responde 401 y el controlador ni se ejecuta.
 //   Si es valido, deja el usuario conectado en req.user.
 // =====================================================================================
 // models = capa de datos (SQLite) (restaurants, dishes, coupons, users, orders)
 const models = require("../models");
-// userFromRequest(req) devuelve el usuario del token, o null si no hay sesion
-const { userFromRequest } = require("../sessions");
+// userFromToken(req) devuelve el usuario del token JWT, o null si no hay sesion
+const { userFromToken } = require("../middleware/auth");
+// bcrypt compara la contrasena escrita con el hash guardado (nunca se guarda la contrasena)
+const bcrypt = require("bcryptjs");
 // ORDER_TYPES = ["delivery", "pickup"]
 const { ORDER_TYPES } = require("../constants");
 // normalize: comparar textos sin mayusculas/tildes · pickOption: busca en una lista fija y
@@ -46,17 +48,17 @@ const { DISCOUNT_PERCENT, deliveryFeePercent, isValidCode } = require("../pricin
 const badRequest = (res, errors) => res.status(400).json({ error: Object.values(errors).join(". "), errors });
 
 // -------------------------------------------------------------------------------------
-// POST /order — comprueba que la marca tiene local en esa zona (requireUser va antes)
+// POST /order — comprueba que la marca tiene local en esa zona (requireAuth va antes)
 // Operacion: PASO 1 del pedido. Comprueba restaurante + zona + tipo. No guarda nada.
 //   Body: { "restaurant": "Telepizza", "location": "Chamberí", "type": "delivery" }
 // Respuestas:
 //   201 -> { message: "Order created", order: { name, email, type, restaurant, area } }
 //   400 -> falta algun dato, el tipo no es valido, o esa marca no tiene local en esa zona
-//   401 -> no ha hecho login (lo responde requireUser)
+//   401 -> no ha hecho login (lo responde requireAuth)
 //   404 -> no existe ningun restaurante de esa marca
 // -------------------------------------------------------------------------------------
 function createOrder(req, res) {
-  // Datos del usuario conectado (los ha puesto requireUser en req.user)
+  // Datos del usuario conectado (los ha puesto requireAuth en req.user)
   const { name, email } = req.user;
   // Datos que manda el formulario
   const { restaurant, location } = req.body;
@@ -196,9 +198,9 @@ function computePrice({ restaurant, items, type, travelMinutes, discountCode }, 
 //   404 -> el restaurante o algun plato no existe
 // -------------------------------------------------------------------------------------
 function calculateTotal(req, res) {
-  // Esta ruta NO lleva requireUser, asi que miramos el token "a mano": si hay usuario
+  // Esta ruta NO lleva requireAuth, asi que miramos el token "a mano": si hay usuario
   // conectado se lo pasamos (para poder aplicar su codigo de bienvenida); si no, null.
-  const price = computePrice(req.body, userFromRequest(req));
+  const price = computePrice(req.body, userFromToken(req));
   // Si computePrice devolvio un error, respondemos con su codigo (400 o 404)
   if (price.error) return res.status(price.status).json({ error: price.error });
   // Quitamos usedWelcomeCode (es interno, el navegador no lo necesita) y el resto va en "breakdown"
@@ -208,7 +210,7 @@ function calculateTotal(req, res) {
 }
 
 // -------------------------------------------------------------------------------------
-// POST /orders — confirma el pedido y lo guarda en el historial (requireUser va antes).
+// POST /orders — confirma el pedido y lo guarda en el historial (requireAuth va antes).
 // Hay que volver a escribir la contrasena.
 // (es una comprobacion extra de seguridad: confirma que quien paga es de verdad el usuario)
 // Operacion: PASO 3 del pedido. Confirmar y guardar.
@@ -216,15 +218,15 @@ function calculateTotal(req, res) {
 // Respuestas:
 //   201 -> { message: "Order placed", order: { id, date, restaurant, ..., total } }
 //   400 -> no hay platos o alguna cantidad no es valida
-//   401 -> no ha hecho login (requireUser) o la contrasena es incorrecta
+//   401 -> no ha hecho login (requireAuth) o la contrasena es incorrecta
 //   404 -> el restaurante o algun plato no existe
 // -------------------------------------------------------------------------------------
 function saveOrder(req, res) {
-  // Usuario conectado (lo pone requireUser)
+  // Usuario conectado (lo pone requireAuth)
   const user = req.user;
   const { password, restaurant, location, type, items, payment } = req.body;
   // La contrasena escrita tiene que ser la del usuario; si no -> 401 Unauthorized
-  if (password !== user.password) {
+  if (!bcrypt.compareSync(String(password ?? ""), user.passwordHash)) {
     return res.status(401).json({ error: "Incorrect password" });
   }
 
@@ -291,7 +293,7 @@ function saveOrder(req, res) {
 // Operacion: PASO 4. LEER los pedidos del usuario que ha hecho login.
 // Respuestas:
 //   200 -> array con sus pedidos (o [] si todavia no tiene ninguno)
-//   401 -> no ha hecho login (lo responde requireUser)
+//   401 -> no ha hecho login (lo responde requireAuth)
 // -------------------------------------------------------------------------------------
 function listOrders(req, res) {
   // La base de datos devuelve sus pedidos ya ordenados, el mas nuevo primero ([] si no tiene). -> 200.

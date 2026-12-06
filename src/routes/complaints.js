@@ -36,6 +36,9 @@ const express = require("express");
 // dejar pasar la peticion (next()) o cortarla respondiendo un error.
 // Este comprueba que el :id de la URL sea un numero entero positivo.
 const validateId = require("../middleware/validateId");
+// Parte B: requireAuth -> 401 si no hay login · requireRole("admin") -> 403 si no es admin
+const { requireAuth, requireRole } = require("../middleware/auth");
+const admin = [requireAuth, requireRole("admin")];
 // Importamos el controlador de este recurso y lo llamamos "c" para abreviar.
 // "c" es un objeto con todas sus funciones: c.list..., c.get..., c.create..., etc.
 // Cada funcion del controlador recibe (req, res): req = la peticion que llega
@@ -73,19 +76,19 @@ router.get("/:id", c.getComplaint);
 // Los datos llegan en el body como JSON, p. ej. { "name": "Ana", "email": "...", "brand": "sushita", "type": "payment", ... }
 // El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createComplaint.
-router.post("/", c.createComplaint);
+router.post("/", c.createComplaint); // publico: lo envia el formulario de la web sin login
 // PUT /api/complaints/:id -> sustituir la reclamacion ENTERO (CRUD: Update).
 // Hay que mandar todos los campos obligatorios: lo que no se mande se pierde.
 // 200 si va bien, 400 si los datos no son validos, 404 si no existe. Funcion: replaceComplaint.
-router.put("/:id", c.replaceComplaint);
+router.put("/:id", ...admin, c.replaceComplaint);
 // PATCH /api/complaints/:id -> modificar solo ALGUNOS campos (CRUD: Update).
 // Ej.: { "status": "resolved" } cambia ese campo y deja el resto igual.
 // Diferencia con PUT: PUT reemplaza todo, PATCH solo lo que envias. Funcion: updateComplaint.
-router.patch("/:id", c.updateComplaint);
+router.patch("/:id", ...admin, c.updateComplaint);
 // DELETE /api/complaints/:id -> borrar una reclamacion (CRUD: Delete).
 // Responde 204 (No Content: ha ido bien pero no hay nada que devolver) o 404.
 // Funcion: deleteComplaint.
-router.delete("/:id", c.deleteComplaint);
+router.delete("/:id", ...admin, c.deleteComplaint);
 
 // Exportamos el router para que app.js pueda importarlo con require(...)
 // y montarlo con app.use("/api/complaints", ...).

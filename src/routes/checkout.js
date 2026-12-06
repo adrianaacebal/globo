@@ -29,17 +29,17 @@
 // =====================================================================
 // Importamos Express, el framework (libreria) con el que hacemos el servidor web.
 const express = require("express");
-// requireUser es un middleware (src/middleware/requireUser.js). Un middleware es una
+// requireAuth es un middleware (src/middleware/auth.js). Un middleware es una
 // funcion que se ejecuta ANTES del controlador y decide si la peticion sigue o no.
-// requireUser mira la cabecera "Authorization: Bearer <token>" (el token se recibe
+// requireAuth mira la cabecera "Authorization: Bearer <token>" (el token JWT se recibe
 // al hacer login). Si el token es valido, guarda el usuario en req.user y llama a
 // next() para que siga el controlador. Si no hay token o no es valido, corta y
 // responde 401 (Unauthorized) con { needLogin: true }, y la web manda a login.html.
-const requireUser = require("../middleware/requireUser");
+const { requireAuth } = require("../middleware/auth");
 // Funciones de los controladores (la logica de verdad). Con { ... } cogemos solo
 // las funciones que necesitamos de cada archivo (desestructuracion).
-// login -> src/controllers/authController.js
-const { login } = require("../controllers/authController");
+// webLogin -> src/controllers/authController.js (login + registro de login.html)
+const { webLogin } = require("../controllers/authController");
 // getMenu -> src/controllers/dishesController.js (la carta sale de los platos de la base de datos)
 const { getMenu } = require("../controllers/dishesController");
 // Funciones del flujo de pedido -> src/controllers/checkoutController.js
@@ -55,32 +55,32 @@ const router = express.Router();
 // Si no existe, crea el usuario (CRUD: Create, se guarda en data/users.json),
 // le regala un codigo de descuento y responde 201.
 // En ambos casos devuelve un "token" que el navegador guardara para las siguientes peticiones.
-// No lleva requireUser: logicamente, para hacer login todavia no estas conectado.
-router.post("/login", login);
+// No lleva requireAuth: logicamente, para hacer login todavia no estas conectado.
+router.post("/login", webLogin);
 // GET /menu?restaurant=McDonald's -> la carta completa de esa marca (CRUD: Read).
 // Lo usa order.html para pintar los platos. No hace falta estar conectado para mirarla.
 // 400 si falta ?restaurant, 404 si la marca no existe.
 router.get("/menu", getMenu);
 // POST /order -> primer paso del pedido: comprueba que la marca tiene un local en la
 // zona elegida (y que el tipo sea "delivery" o "pickup"). Todavia no guarda nada.
-// Aqui requireUser va ENTRE la ruta y el controlador: Express ejecuta las funciones
-// en orden (primero requireUser, y solo si llama a next(), despues createOrder).
+// Aqui requireAuth va ENTRE la ruta y el controlador: Express ejecuta las funciones
+// en orden (primero requireAuth, y solo si llama a next(), despues createOrder).
 // Asi createOrder ya puede usar req.user (nombre y email del usuario conectado).
-router.post("/order", requireUser, createOrder);   // comprueba restaurante + zona
+router.post("/order", requireAuth, createOrder);   // comprueba restaurante + zona
 // POST /order/total -> calcula el precio: subtotal + envio - descuento.
 // Solo calcula, NO guarda nada. Body: { restaurant, items: [{ dish, quantity }], type, travelMinutes, discountCode }
-// No lleva requireUser: se puede calcular sin login (el login solo hace falta para
+// No lleva requireAuth: se puede calcular sin login (el login solo hace falta para
 // usar el codigo de bienvenida del usuario; el controlador lo mira por su cuenta).
 router.post("/order/total", calculateTotal);       // calcula el precio
-// POST /orders -> confirmar el pedido (CRUD: Create). Necesita login (requireUser)
+// POST /orders -> confirmar el pedido (CRUD: Create). Necesita login (requireAuth)
 // y ademas volver a escribir la contrasena en el body, por seguridad (401 si no coincide).
 // Guarda el pedido en el historial del usuario (data/users.json) y tambien lo crea
 // en /api/orders. Responde 201 (Created).
-router.post("/orders", requireUser, saveOrder);    // confirmar pedido (pide la contrasena)
+router.post("/orders", requireAuth, saveOrder);    // confirmar pedido (pide la contrasena)
 // GET /orders -> historial de pedidos del usuario conectado, el mas nuevo primero
-// (CRUD: Read). Necesita login: requireUser deja el usuario en req.user y el
+// (CRUD: Read). Necesita login: requireAuth deja el usuario en req.user y el
 // controlador devuelve req.user.orders. Cada usuario solo ve SUS pedidos.
-router.get("/orders", requireUser, listOrders);    // historial de pedidos
+router.get("/orders", requireAuth, listOrders);    // historial de pedidos
 
 // Exportamos el router para que app.js lo importe con require(...) y lo monte en "/".
 module.exports = router;

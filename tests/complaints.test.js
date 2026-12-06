@@ -1,6 +1,13 @@
 // CRUD /api/complaints tested in-process with supertest (no server to start).
 const request = require("supertest");
 const app = require("../src/app");
+const { authHeader } = require("./helpers");
+
+// Since Part B, creating, editing and deleting need a login: these tests act as the admin (Alice).
+let admin;
+beforeAll(async () => {
+  admin = await authHeader();
+});
 
 const fields = (res) => res.body.errors.map((e) => e.field);
 
@@ -42,7 +49,7 @@ describe("GET /api/complaints", () => {
 
 describe("POST /api/complaints", () => {
   test("201 + Location + status defaults to open + email lowercased", async () => {
-    const res = await request(app).post("/api/complaints").send({ ...valid, email: "EVA@Example.com", id: 99, extra: 1 });
+    const res = await request(app).post("/api/complaints").set(admin).send({ ...valid, email: "EVA@Example.com", id: 99, extra: 1 });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ ...valid, status: "open" });
     expect(res.body.id).not.toBe(99);
@@ -51,7 +58,7 @@ describe("POST /api/complaints", () => {
   });
 
   test("400 with every error at once", async () => {
-    const res = await request(app).post("/api/complaints").send({ email: "nope", date: "2999-01-01" });
+    const res = await request(app).post("/api/complaints").set(admin).send({ email: "nope", date: "2999-01-01" });
     expect(res.status).toBe(400);
     expect(fields(res)).toEqual(
       expect.arrayContaining(["name", "email", "brand", "type", "date", "message"])
@@ -69,21 +76,21 @@ describe("GET / PUT / PATCH / DELETE /api/complaints/:id", () => {
 
   test("PUT replaces the complaint and keeps createdAt", async () => {
     const before = (await request(app).get("/api/complaints/2")).body;
-    const res = await request(app).put("/api/complaints/2").send({ ...valid, status: "resolved" });
+    const res = await request(app).put("/api/complaints/2").set(admin).send({ ...valid, status: "resolved" });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: 2, ...valid, status: "resolved", createdAt: before.createdAt });
   });
 
   test("PATCH changes only the status", async () => {
     const before = (await request(app).get("/api/complaints/3")).body;
-    const res = await request(app).patch("/api/complaints/3").send({ status: "in progress" });
+    const res = await request(app).patch("/api/complaints/3").set(admin).send({ status: "in progress" });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ...before, status: "in progress" });
   });
 
   test("DELETE 204 then 404", async () => {
-    const created = await request(app).post("/api/complaints").send(valid);
-    expect((await request(app).delete(created.headers.location)).status).toBe(204);
+    const created = await request(app).post("/api/complaints").set(admin).send(valid);
+    expect((await request(app).delete(created.headers.location).set(admin)).status).toBe(204);
     expect((await request(app).get(created.headers.location)).status).toBe(404);
   });
 });

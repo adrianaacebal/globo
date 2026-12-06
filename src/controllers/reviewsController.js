@@ -34,6 +34,16 @@ function relationErrors(review) {
 // Respuesta 404 Not Found reutilizable: la opinion con ese id no existe
 const notFound = (res) => res.status(404).json({ error: "Review not found" });
 
+// Parte B, REGLA DE AUTORIZACION: una opinion solo la puede cambiar o borrar su dueno
+// (el usuario que la escribio, review.userId) o un admin. El resto recibe 403 Forbidden.
+// req.user lo pone requireAuth (src/middleware/auth.js) a partir del token.
+const canChange = (user, review) => user.role === "admin" || review.userId === user.id;
+const forbidden = (res) => res.status(403).json({ error: "Only the author of this review can change it" });
+
+// El dueno y el autor salen SIEMPRE del usuario conectado, nunca del body: aunque el
+// cliente mande otro "author" u otro "userId", se ignoran.
+const authorOf = (user) => user.name.slice(0, 40);
+
 // -------------------------------------------------------------------------------------
 // GET /api/reviews -> 200 [ ... ]
 // CRUD: Read (lista de opiniones, con filtros opcionales)
@@ -89,21 +99,25 @@ function getReview(req, res) {
 // -------------------------------------------------------------------------------------
 // POST /api/reviews -> 201 + Location
 // CRUD: Create (publicar una opinion nueva)
-// Body: { restaurantId, author, rating, comment, verified } (todos obligatorios)
+// Necesita login (requireAuth): la opinion queda a nombre del usuario conectado.
+// Body: { restaurantId, rating, comment, verified } (author y userId salen del token)
 // Respuestas:
-//   201 Created     -> la opinion creada (con su id) + cabecera Location
+//   201 Created     -> la opinion creada (con su id y su userId) + cabecera Location
 //   400 Bad Request -> datos incorrectos, o el restaurantId no corresponde a ningun restaurante
+//   401             -> no hay login
 // -------------------------------------------------------------------------------------
 function createReview(req, res) {
-  // 1) Validamos el formato de req.body (tipos, longitudes, rango de 1 a 5...)
-  const { valid, value, errors } = validateReview(req.body);
+  // 1) Validamos el formato de req.body (tipos, longitudes, rango de 1 a 5...).
+  //    El author se pone con el nombre del usuario conectado (lo que venga en el body se ignora).
+  const { valid, value, errors } = validateReview({ ...req.body, author: authorOf(req.user) });
   if (!valid) return res.status(400).json({ errors });
   // 2) Comprobamos la relacion: el restaurante tiene que existir. Si no -> 400
   //    (es 400 y no 404 porque lo que esta mal es un dato que ha enviado el cliente)
   const related = relationErrors(value);
   if (related.length) return res.status(400).json({ errors: related });
   // 3) Guardamos en la base de datos, que le asigna un id nuevo
-  const created = models.reviews.create(value);
+  //    userId = el dueno, el usuario del token
+  const created = models.reviews.create({ ...value, userId: req.user.id });
   // 4) 201 Created + cabecera "Location" con la URL de la nueva opinion (p. ej. /api/reviews/8)
   //    y en el cuerpo la opinion creada. req.baseUrl vale "/api/reviews"
   res.status(201).location(`${req.baseUrl}/${created.id}`).json(created);
@@ -115,13 +129,18 @@ function createReview(req, res) {
 // Respuestas:
 //   200 OK          -> la opinion actualizada
 //   400 Bad Request -> id no valido, datos incorrectos o restaurante inexistente
+//   401             -> no hay login
+//   403 Forbidden   -> la opinion es de otro usuario (y no eres admin)
 //   404 Not Found   -> no existe una opinion con ese id
 // -------------------------------------------------------------------------------------
 function replaceReview(req, res) {
   // Si la opinion no existe -> 404
-  if (!models.reviews.findById(req.id)) return notFound(res);
-  // Validamos el body completo
-  const { valid, value, errors } = validateReview(req.body);
+  const current = models.reviews.findById(req.id);
+  if (!current) return notFound(res);
+  // Si no es suya (ni es admin) -> 403
+  if (!canChange(req.user, current)) return forbidden(res);
+  // Validamos el body completo. El autor no cambia: es el de la opinion
+  const { valid, value, errors } = validateReview({ ...req.body, author: current.author });
   if (!valid) return res.status(400).json({ errors });
   // El restaurante indicado tiene que existir -> si no, 400
   const related = relationErrors(value);
@@ -137,14 +156,19 @@ function replaceReview(req, res) {
 // Respuestas:
 //   200 OK          -> la opinion con los cambios
 //   400 Bad Request -> id no valido, datos incorrectos, body vacio o restaurante inexistente
+//   401             -> no hay login
+//   403 Forbidden   -> la opinion es de otro usuario (y no eres admin)
 //   404 Not Found   -> no existe una opinion con ese id
 // -------------------------------------------------------------------------------------
 function updateReview(req, res) {
-  // Guardamos la opinion actual porque la necesitamos para comprobar la relacion
+  // Guardamos la opinion actual porque la necesitamos para comprobar la relacion y el dueno
   const current = models.reviews.findById(req.id);
   if (!current) return notFound(res);
-  // { partial: true }: los campos que no llegan no son obligatorios
-  const { valid, value, errors } = validateReview(req.body, { partial: true });
+  if (!canChange(req.user, current)) return forbidden(res);
+  // { partial: true }: los campos que no llegan no son obligatorios.
+  // El author no se puede cambiar: lo quitamos de lo que llega.
+  const { author: _ignored, ...changes } = req.body;
+  const { valid, value, errors } = validateReview(changes, { partial: true });
   if (!valid) return res.status(400).json({ errors });
   // { ...current, ...value } mezcla la opinion actual con los cambios (los cambios ganan),
   // asi tenemos el restaurantId final (el nuevo si se envio, o el que ya tenia) y lo comprobamos
@@ -160,11 +184,15 @@ function updateReview(req, res) {
 // Respuestas:
 //   204 No Content  -> borrada correctamente (sin cuerpo)
 //   400 Bad Request -> id no valido
+//   401             -> no hay login
+//   403 Forbidden   -> la opinion es de otro usuario (y no eres admin)
 //   404 Not Found   -> no existe una opinion con ese id
 // -------------------------------------------------------------------------------------
 function deleteReview(req, res) {
-  // remove devuelve true si la borro y false si no existia -> 404
-  if (!models.reviews.remove(req.id)) return notFound(res);
+  const current = models.reviews.findById(req.id);
+  if (!current) return notFound(res);
+  if (!canChange(req.user, current)) return forbidden(res);
+  models.reviews.remove(req.id);
   // 204 No Content: todo bien pero no hay nada que devolver, por eso .end() sin JSON
   res.status(204).end();
 }

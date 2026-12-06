@@ -1,6 +1,13 @@
 // CRUD /api/restaurants tested in-process with supertest (no server to start).
 const request = require("supertest");
 const app = require("../src/app");
+const { authHeader } = require("./helpers");
+
+// Since Part B, creating, editing and deleting need a login: these tests act as the admin (Alice).
+let admin;
+beforeAll(async () => {
+  admin = await authHeader();
+});
 
 // Los 400 traen { errors: [ { field, message } ] }: nos quedamos con los nombres de los campos
 const fields = (res) => res.body.errors.map((e) => e.field);
@@ -57,7 +64,7 @@ describe("GET /api/restaurants/:id", () => {
 
 describe("POST /api/restaurants", () => {
   test("201 + Location header + created restaurant", async () => {
-    const res = await request(app).post("/api/restaurants").send(valid);
+    const res = await request(app).post("/api/restaurants").set(admin).send(valid);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject(valid);
     expect(res.headers.location).toBe(`/api/restaurants/${res.body.id}`);
@@ -68,7 +75,7 @@ describe("POST /api/restaurants", () => {
   });
 
   test("400 if the body is empty", async () => {
-    const res = await request(app).post("/api/restaurants").send({});
+    const res = await request(app).post("/api/restaurants").set(admin).send({});
     expect(res.status).toBe(400);
     expect(fields(res)).toEqual(
       expect.arrayContaining(["name", "brand", "area", "type", "delivery", "lat", "lon"])
@@ -76,7 +83,7 @@ describe("POST /api/restaurants", () => {
   });
 
   test("400 if a field is invalid", async () => {
-    const res = await request(app).post("/api/restaurants").send({ ...valid, lat: 200 });
+    const res = await request(app).post("/api/restaurants").set(admin).send({ ...valid, lat: 200 });
     expect(res.status).toBe(400);
     expect(fields(res)).toContain("lat");
   });
@@ -84,26 +91,26 @@ describe("POST /api/restaurants", () => {
 
 describe("PUT / PATCH /api/restaurants/:id", () => {
   test("PUT 200 replaces the whole restaurant", async () => {
-    const res = await request(app).put("/api/restaurants/2").send(valid);
+    const res = await request(app).put("/api/restaurants/2").set(admin).send(valid);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: 2, ...valid });
   });
 
   test("PUT 400 if a required field is missing", async () => {
     const { lon, ...partial } = valid;
-    const res = await request(app).put("/api/restaurants/2").send(partial);
+    const res = await request(app).put("/api/restaurants/2").set(admin).send(partial);
     expect(res.status).toBe(400);
     expect(fields(res)).toContain("lon");
   });
 
   test("PUT 404 if not found", async () => {
-    const res = await request(app).put("/api/restaurants/9999").send(valid);
+    const res = await request(app).put("/api/restaurants/9999").set(admin).send(valid);
     expect(res.status).toBe(404);
   });
 
   test("PATCH 200 changes only the fields sent", async () => {
     const before = (await request(app).get("/api/restaurants/3")).body;
-    const res = await request(app).patch("/api/restaurants/3").send({ name: "Renamed" });
+    const res = await request(app).patch("/api/restaurants/3").set(admin).send({ name: "Renamed" });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ...before, name: "Renamed" });
   });
@@ -111,8 +118,8 @@ describe("PUT / PATCH /api/restaurants/:id", () => {
 
 describe("DELETE /api/restaurants/:id", () => {
   test("204 with empty body, then 404", async () => {
-    const created = await request(app).post("/api/restaurants").send(valid);
-    const res = await request(app).delete(created.headers.location);
+    const created = await request(app).post("/api/restaurants").set(admin).send(valid);
+    const res = await request(app).delete(created.headers.location).set(admin);
     expect(res.status).toBe(204);
     expect(res.text).toBe("");
 
@@ -121,7 +128,7 @@ describe("DELETE /api/restaurants/:id", () => {
   });
 
   test("404 if no restaurant has that id", async () => {
-    const res = await request(app).delete("/api/restaurants/9999");
+    const res = await request(app).delete("/api/restaurants/9999").set(admin);
     expect(res.status).toBe(404);
   });
 });

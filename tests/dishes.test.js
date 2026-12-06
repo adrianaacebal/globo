@@ -1,6 +1,13 @@
 // CRUD /api/dishes tested in-process with supertest (no server to start).
 const request = require("supertest");
 const app = require("../src/app");
+const { authHeader } = require("./helpers");
+
+// Since Part B, creating, editing and deleting need a login: these tests act as the admin (Alice).
+let admin;
+beforeAll(async () => {
+  admin = await authHeader();
+});
 
 // Los 400 traen { errors: [ { field, message } ] }: nos quedamos con los nombres de los campos
 const fields = (res) => res.body.errors.map((e) => e.field);
@@ -35,19 +42,19 @@ describe("GET /api/dishes/:id", () => {
 
 describe("POST /api/dishes", () => {
   test("201 + Location header + created dish", async () => {
-    const res = await request(app).post("/api/dishes").send(valid);
+    const res = await request(app).post("/api/dishes").set(admin).send(valid);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject(valid);
     expect(res.headers.location).toBe(`/api/dishes/${res.body.id}`);
   });
 
   test("409 if the brand already has a dish with that name", async () => {
-    const res = await request(app).post("/api/dishes").send(valid); // created in the test above
+    const res = await request(app).post("/api/dishes").set(admin).send(valid); // created in the test above
     expect(res.status).toBe(409);
   });
 
   test("400 if price is not a number", async () => {
-    const res = await request(app).post("/api/dishes").send({ ...valid, price: "free" });
+    const res = await request(app).post("/api/dishes").set(admin).send({ ...valid, price: "free" });
     expect(res.status).toBe(400);
     expect(fields(res)).toContain("price");
   });
@@ -56,34 +63,34 @@ describe("POST /api/dishes", () => {
 describe("PUT /api/dishes/:id", () => {
   test("200 + the fully-replaced dish", async () => {
     const replacement = { ...valid, name: "Replaced Dish" };
-    const res = await request(app).put("/api/dishes/2").send(replacement);
+    const res = await request(app).put("/api/dishes/2").set(admin).send(replacement);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: 2, ...replacement });
   });
 
   test("400 if a field is missing", async () => {
-    const res = await request(app).put("/api/dishes/2").send({ name: "Only name" });
+    const res = await request(app).put("/api/dishes/2").set(admin).send({ name: "Only name" });
     expect(res.status).toBe(400);
   });
 
   test("404 if not found", async () => {
-    const res = await request(app).put("/api/dishes/9999").send(valid);
+    const res = await request(app).put("/api/dishes/9999").set(admin).send(valid);
     expect(res.status).toBe(404);
   });
 });
 
 describe("DELETE /api/dishes/:id", () => {
   test("204 with empty body, then 404", async () => {
-    const created = await request(app).post("/api/dishes").send({ ...valid, name: "To Delete" });
+    const created = await request(app).post("/api/dishes").set(admin).send({ ...valid, name: "To Delete" });
     expect(created.status).toBe(201);
-    const res = await request(app).delete(created.headers.location);
+    const res = await request(app).delete(created.headers.location).set(admin);
     expect(res.status).toBe(204);
     expect(res.text).toBe("");
     expect((await request(app).get(created.headers.location)).status).toBe(404);
   });
 
   test("404 if no dish has that id", async () => {
-    const res = await request(app).delete("/api/dishes/9999");
+    const res = await request(app).delete("/api/dishes/9999").set(admin);
     expect(res.status).toBe(404);
   });
 });

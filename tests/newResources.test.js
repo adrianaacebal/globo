@@ -1,6 +1,13 @@
 // CRUD de riders, coupons, orders y reviews + filtros ?search= y ?delivery= del recurso principal
 const request = require("supertest");
 const app = require("../src/app");
+const { authHeader } = require("./helpers");
+
+// Since Part B, creating, editing and deleting need a login: these tests act as the admin (Alice).
+let admin;
+beforeAll(async () => {
+  admin = await authHeader();
+});
 
 const fields = (res) => res.body.errors.map((e) => e.field);
 
@@ -20,7 +27,7 @@ function crudSuite(path, valid, replacement, invalid, invalidFields) {
     });
 
     test("POST -> 201 + Location, then GET, PUT, DELETE", async () => {
-      const created = await request(app).post(path).send({ ...valid, id: 999, unknown: "x" });
+      const created = await request(app).post(path).set(admin).send({ ...valid, id: 999, unknown: "x" });
       expect(created.status).toBe(201);
       expect(created.body).not.toHaveProperty("unknown");
       expect(created.body.id).not.toBe(999);
@@ -29,24 +36,24 @@ function crudSuite(path, valid, replacement, invalid, invalidFields) {
       const read = await request(app).get(created.headers.location);
       expect(read.status).toBe(200);
 
-      const replaced = await request(app).put(created.headers.location).send(replacement);
+      const replaced = await request(app).put(created.headers.location).set(admin).send(replacement);
       expect(replaced.status).toBe(200);
       expect(replaced.body).toMatchObject(replacement);
 
-      const removed = await request(app).delete(created.headers.location);
+      const removed = await request(app).delete(created.headers.location).set(admin);
       expect(removed.status).toBe(204);
       expect((await request(app).get(created.headers.location)).status).toBe(404);
     });
 
     test("POST invalid -> 400 with every error at once", async () => {
-      const res = await request(app).post(path).send(invalid);
+      const res = await request(app).post(path).set(admin).send(invalid);
       expect(res.status).toBe(400);
       expect(fields(res)).toEqual(expect.arrayContaining(invalidFields));
     });
 
     test("PUT / DELETE an id that does not exist -> 404", async () => {
-      expect((await request(app).put(`${path}/9999`).send(valid)).status).toBe(404);
-      expect((await request(app).delete(`${path}/9999`)).status).toBe(404);
+      expect((await request(app).put(`${path}/9999`).set(admin).send(valid)).status).toBe(404);
+      expect((await request(app).delete(`${path}/9999`).set(admin)).status).toBe(404);
     });
   });
 }
@@ -77,15 +84,16 @@ crudSuite(
 
 crudSuite(
   "/api/reviews",
-  { restaurantId: 4, author: "Test Author", rating: 4, comment: "Very good burgers.", verified: false },
-  { restaurantId: 5, author: "Test Author", rating: 2, comment: "Changed my mind.", verified: true },
-  { restaurantId: 0, author: "", rating: 6, comment: "no", verified: "true" },
-  ["restaurantId", "author", "rating", "comment", "verified"]
+  // Since Part B the author is the logged-in user (Alice), never the "author" of the body.
+  { restaurantId: 4, rating: 4, comment: "Very good burgers.", verified: false },
+  { restaurantId: 5, rating: 2, comment: "Changed my mind.", verified: true },
+  { restaurantId: 0, rating: 6, comment: "no", verified: "true" },
+  ["restaurantId", "rating", "comment", "verified"]
 );
 
 describe("Relations and duplicates", () => {
   test("a review for a restaurant that does not exist -> 400", async () => {
-    const res = await request(app).post("/api/reviews").send({
+    const res = await request(app).post("/api/reviews").set(admin).send({
       restaurantId: 9999, author: "Zoe", rating: 5, comment: "Great!", verified: false,
     });
     expect(res.status).toBe(400);
@@ -93,7 +101,7 @@ describe("Relations and duplicates", () => {
   });
 
   test("an order for a restaurant that does not exist -> 400", async () => {
-    const res = await request(app).post("/api/orders").send({
+    const res = await request(app).post("/api/orders").set(admin).send({
       customer: "Zoe", restaurantId: 9999, riderId: null, type: "pickup", status: "pending", total: 5, paid: false,
     });
     expect(res.status).toBe(400);
@@ -101,7 +109,7 @@ describe("Relations and duplicates", () => {
   });
 
   test("a coupon code that already exists -> 409", async () => {
-    const res = await request(app).post("/api/coupons").send({ code: "globo20", percent: 5, active: true, orderType: "all" });
+    const res = await request(app).post("/api/coupons").set(admin).send({ code: "globo20", percent: 5, active: true, orderType: "all" });
     expect(res.status).toBe(409);
   });
 });

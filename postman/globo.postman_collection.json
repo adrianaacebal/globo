@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "GLOBO API",
-    "description": "GLOBO food ordering API (Practice 1). Start a fresh server with npm start and run the folders in order: each create saves the new id in a collection variable that the next requests use. baseUrl = http://localhost:3000/api (resources) · siteUrl = http://localhost:3000 (login and order flow of the web).",
+    "description": "GLOBO food ordering API (Practice 2: Express + SQLite + JWT). Start from fresh data: npm run db:reset, then npm start, and run the folders in order. 0b. Auth logs in as the demo admin (alice@example.com) and saves the token in {{token}}; the collection sends it as Bearer token in every request (Authorization tab of the collection), so the CRUD folders can create, edit and delete. Requests that must run without a login use No Auth. baseUrl = http://localhost:3000/api · siteUrl = http://localhost:3000 (login and order flow of the old web pages).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -56,6 +56,18 @@
     {
       "key": "messageId",
       "value": ""
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "signupEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -89,6 +101,376 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "0b. Auth (Part B)",
+      "description": "Sign-up, login, a protected request (/auth/me) and the 401 / 403 rules.",
+      "item": [
+        {
+          "name": "Sign up invalid -> 400 (one error per field)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "const fields = pm.response.json().errors.map(e => e.field);",
+                  "pm.test(\"Errors for name, email and password\", () => pm.expect(fields).to.include.members([\"name\", \"email\", \"password\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"password\": \"123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sign up -> 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"signupEmail\", \"postman\" + Date.now() + \"@test.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Gets a token\", () => pm.expect(body.token).to.be.a(\"string\"));",
+                  "pm.test(\"New accounts are customers\", () => pm.expect(body.user.role).to.eql(\"customer\"));",
+                  "pm.test(\"The password is never returned\", () => pm.expect(JSON.stringify(body)).not.to.include(\"secret12\"));",
+                  "pm.collectionVariables.set(\"customerToken\", body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman User\",\n  \"email\": \"{{signupEmail}}\",\n  \"password\": \"secret12\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sign up with the same email -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman User\",\n  \"email\": \"{{signupEmail}}\",\n  \"password\": \"secret12\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login with a wrong password -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"wrong-password\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login as admin (saves {{token}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Alice is admin\", () => pm.expect(body.user.role).to.eql(\"admin\"));",
+                  "pm.collectionVariables.set(\"token\", body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Who am I (protected) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"It is Alice\", () => pm.expect(pm.response.json().email).to.eql(\"alice@example.com\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Who am I without a token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Customer creates a restaurant -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Not Allowed\",\n  \"brand\": \"sushita\",\n  \"area\": \"Centro\",\n  \"type\": \"sushi\",\n  \"delivery\": true,\n  \"lat\": 40.42,\n  \"lon\": -3.7\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/restaurants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "restaurants"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a restaurant without login -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Not Allowed\",\n  \"brand\": \"sushita\",\n  \"area\": \"Centro\",\n  \"type\": \"sushi\",\n  \"delivery\": true,\n  \"lat\": 40.42,\n  \"lon\": -3.7\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/restaurants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "restaurants"
+              ]
+            }
+          }
         }
       ]
     },
@@ -2109,7 +2491,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"restaurantId\": 4,\n  \"author\": \"Marta\",\n  \"rating\": 4,\n  \"comment\": \"Quick delivery and tasty food.\",\n  \"verified\": true,\n  \"id\": 999\n}",
+              "raw": "{\n  \"restaurantId\": 4,\n  \"rating\": 4,\n  \"comment\": \"Quick delivery and tasty food.\",\n  \"verified\": true,\n  \"id\": 999\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2154,7 +2536,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"restaurantId\": 0,\n  \"author\": \"\",\n  \"rating\": 6,\n  \"comment\": \"no\",\n  \"verified\": \"true\"\n}",
+              "raw": "{\n  \"restaurantId\": 0,\n  \"rating\": 6,\n  \"comment\": \"no\",\n  \"verified\": \"true\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2171,7 +2553,6 @@
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
                   "const fields = pm.response.json().errors.map(e => e.field);",
                   "pm.test(\"Error for restaurantId\", () => pm.expect(fields).to.include(\"restaurantId\"));",
-                  "pm.test(\"Error for author\", () => pm.expect(fields).to.include(\"author\"));",
                   "pm.test(\"Error for rating\", () => pm.expect(fields).to.include(\"rating\"));",
                   "pm.test(\"Error for comment\", () => pm.expect(fields).to.include(\"comment\"));",
                   "pm.test(\"Error for verified\", () => pm.expect(fields).to.include(\"verified\"));"
@@ -2230,7 +2611,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"restaurantId\": 4,\n  \"author\": \"Marta\",\n  \"rating\": 5,\n  \"comment\": \"Even better the second time.\",\n  \"verified\": true\n}",
+              "raw": "{\n  \"restaurantId\": 4,\n  \"rating\": 5,\n  \"comment\": \"Even better the second time.\",\n  \"verified\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3188,6 +3569,9 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -3233,6 +3617,9 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -3253,7 +3640,7 @@
                   "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
                   "const u = pm.response.json();",
                   "pm.test(\"Gets a token and a discount code\", () => { pm.expect(u.token).to.be.a(\"string\"); pm.expect(u.discountCode).to.match(/^GLOBO-/); });",
-                  "pm.collectionVariables.set(\"token\", u.token);",
+                  "pm.collectionVariables.set(\"userToken\", u.token);",
                   "pm.collectionVariables.set(\"discountCode\", u.discountCode);"
                 ]
               }
@@ -3287,6 +3674,9 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -3328,6 +3718,9 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -3350,10 +3743,6 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
               }
             ],
             "url": {
@@ -3373,6 +3762,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -3396,10 +3795,6 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
               }
             ],
             "url": {
@@ -3419,6 +3814,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -3443,10 +3848,6 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
               }
             ],
             "url": {
@@ -3467,6 +3868,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -3491,10 +3902,6 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
               }
             ],
             "url": {
@@ -3514,6 +3921,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "event": [
@@ -3533,12 +3950,7 @@
           "name": "Order history",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{siteUrl}}/orders",
               "host": [
@@ -3546,6 +3958,16 @@
               ],
               "path": [
                 "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
               ]
             }
           },
@@ -3667,5 +4089,15 @@
         }
       ]
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }

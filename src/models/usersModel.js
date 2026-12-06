@@ -4,7 +4,8 @@ const { crud } = require("./sql");
 const FIELDS = {
   name: "name",
   email: "email",
-  password: "password",
+  passwordHash: "password_hash", // only the bcrypt hash, never the password (migrations/004_auth.sql)
+  role: "role", // "customer" or "admin"
   discountCode: "discount_code",
   discountUsed: "discount_used",
 };

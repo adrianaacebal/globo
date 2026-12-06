@@ -1,6 +1,13 @@
 // CRUD /api/messages tested in-process with supertest (no server to start).
 const request = require("supertest");
 const app = require("../src/app");
+const { authHeader } = require("./helpers");
+
+// Since Part B, creating, editing and deleting need a login: these tests act as the admin (Alice).
+let admin;
+beforeAll(async () => {
+  admin = await authHeader();
+});
 
 const fields = (res) => res.body.errors.map((e) => e.field);
 
@@ -40,14 +47,14 @@ describe("GET /api/messages", () => {
 
 describe("POST /api/messages", () => {
   test("201 + status defaults to new", async () => {
-    const res = await request(app).post("/api/messages").send(valid);
+    const res = await request(app).post("/api/messages").set(admin).send(valid);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ ...valid, status: "new" });
     expect(res.headers.location).toBe(`/api/messages/${res.body.id}`);
   });
 
   test("400 with every error at once", async () => {
-    const res = await request(app).post("/api/messages").send({ message: "short" });
+    const res = await request(app).post("/api/messages").set(admin).send({ message: "short" });
     expect(res.status).toBe(400);
     expect(fields(res)).toEqual(expect.arrayContaining(["name", "email", "subject", "message"]));
   });
@@ -60,20 +67,20 @@ describe("GET / PUT / PATCH / DELETE /api/messages/:id", () => {
   });
 
   test("PUT 200 and 404", async () => {
-    const res = await request(app).put("/api/messages/1").send({ ...valid, status: "answered" });
+    const res = await request(app).put("/api/messages/1").set(admin).send({ ...valid, status: "answered" });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ id: 1, ...valid, status: "answered" });
-    expect((await request(app).put("/api/messages/9999").send(valid)).status).toBe(404);
+    expect((await request(app).put("/api/messages/9999").set(admin).send(valid)).status).toBe(404);
   });
 
   test("PATCH 400 if the body has no known field", async () => {
-    const res = await request(app).patch("/api/messages/2").send({ foo: "bar" });
+    const res = await request(app).patch("/api/messages/2").set(admin).send({ foo: "bar" });
     expect(res.status).toBe(400);
   });
 
   test("DELETE 204 then 404", async () => {
-    const created = await request(app).post("/api/messages").send(valid);
-    expect((await request(app).delete(created.headers.location)).status).toBe(204);
-    expect((await request(app).delete(created.headers.location)).status).toBe(404);
+    const created = await request(app).post("/api/messages").set(admin).send(valid);
+    expect((await request(app).delete(created.headers.location).set(admin)).status).toBe(204);
+    expect((await request(app).delete(created.headers.location).set(admin)).status).toBe(404);
   });
 });

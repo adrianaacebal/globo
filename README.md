@@ -35,14 +35,16 @@ The port can be changed with the `PORT` environment variable.
 
 ### Demo users
 
-| Name | Email | Password |
-|---|---|---|
-| Alice | alice@example.com | password123 |
-| Bob | bob@example.com | password456 |
-| Ana | ana@example.com | password789 |
-| Carlos | carlos@example.com | password012 |
+| Name | Email | Password | Role |
+|---|---|---|---|
+| Alice | alice@example.com | password123 | admin |
+| Bob | bob@example.com | password456 | customer |
+| Ana | ana@example.com | password789 | customer |
+| Carlos | carlos@example.com | password012 | customer |
 
-On `login.html` type the name, the email and the password.
+Only bcrypt hashes of these passwords are stored (`seed.sql`). On `login.html` type the name, the
+email and the password. The admin pages (`restaurants.html`, `dishes.html`…) can only create, edit and
+delete after logging in as Alice.
 
 ## Project structure
 
@@ -53,7 +55,6 @@ src/
   constants.js         fixed lists: brands, areas, types, categories, vehicles, statuses...
   utils.js             normalize (case/accent-insensitive), pickOption, countBy, round2
   pricing.js           welcome code (10 %) and delivery fee rules
-  sessions.js          login tokens (in memory)
   db/connection.js     opens the SQLite database once (foreign keys on, normalize() for searches)
   db/migrate.js        runs the pending migrations (npm run db:migrate / db:reset)
   models/              the only code that runs SQL: one model per resource + usersModel.js;
@@ -61,8 +62,9 @@ src/
   routes/              one thin router per resource + checkout.js (web order flow)
   controllers/         the logic of each resource + authController.js and checkoutController.js
   validators/          one schema per resource; common.js validates any body or query
-  middleware/          logger, validateId (:id), requireUser (Bearer token), errors (404 + 500)
-migrations/            001_init.sql (one table per resource), 002_users.sql, 003_user_orders.sql
+  middleware/          logger, validateId (:id), auth (JWT: requireAuth, requireRole), errors (404, 409, 500)
+migrations/            001_init.sql (one table per resource), 002_users.sql, 003_user_orders.sql,
+                       004_auth.sql (password_hash, role, reviews.user_id)
 seed.sql               demo rows: 30 restaurants, 38 dishes, 5 riders, 3 coupons, 10 orders,
                        10 reviews, 3 complaints, 3 messages and the demo users
 .env.example           the variable names of .env, with fake values
@@ -204,6 +206,49 @@ Sent from `contact.html` and managed in `messages.html`.
 | message | string | required, 10–1000 characters |
 | status | string | `new`, `read` or `answered`; `new` if not sent |
 | createdAt | string | set by the server, kept on PUT |
+
+## Authentication and authorization (Part B)
+
+**Approach: a JWT sent in the `Authorization: Bearer <token>` header.** After sign-up or login the
+server answers with a token signed with `JWT_SECRET` (from `.env`, never in the code) that holds only
+the user id and role and expires after 2 hours. We chose it over a session cookie because:
+
+- the server keeps no sessions: any request carries everything needed to check it, and a restart of
+  the server does not log anybody out (the in-memory sessions of Practice 1 did);
+- the pages already sent `Authorization: Bearer` from `public/js/api.js`, and the React app (Part C)
+  will do the same from `src/api.js`, while Postman and the tests send the same header;
+- a header is not sent automatically by the browser, so there is no cross-site request forgery to
+  protect against, as there would be with a cookie.
+
+The cost: a token cannot be cancelled before it expires (logging out just forgets it in the browser),
+so the expiry is short, and the user is read again from the database on every request, so a deleted
+account stops working at once.
+
+**Passwords** are stored only as bcrypt hashes (`users.password_hash`, cost 10, with a random salt).
+Login compares the hash; a wrong password and an unknown email get the same 401, so the login does
+not reveal which emails exist.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | /api/auth/signup | `{ name, email, password }` (password 6–72 characters) | 201 `{ token, user, discountCode, discountPercent }` | 400 (one error per field), 409 (email already used) |
+| POST | /api/auth/login | `{ email, password }` | 200 `{ token, user }` | 400, 401 |
+| GET | /api/auth/me 🔒 | — | 200 `{ id, name, email, role }` | 401 |
+
+`user` is `{ id, name, email, role }`: the password hash is never sent. Every new account is a
+`customer`; a `role` in the body is ignored.
+
+**Authorization rules** (`src/middleware/auth.js`): no token, or a wrong or expired one → **401**;
+a valid user who may not do it → **403**.
+
+| What | Who may do it |
+|---|---|
+| Read anything (`GET`) | everybody |
+| Create, edit, delete restaurants, dishes, riders, coupons and orders | admins only |
+| Send a complaint or a message (`POST`) | everybody (forms of the web) |
+| Edit or delete complaints and messages | admins only |
+| Write a review | any logged-in user: the review gets `userId` and `author` **from the token**, never from the body |
+| Edit or delete a review | its owner, or an admin |
+| Place an order, see the order history | any logged-in user |
 
 ## Endpoints
 
@@ -522,9 +567,9 @@ The other resources answer in exactly the same way. Below, one real request and 
 ## Web order flow (login, menu, order)
 
 These routes are not a resource: they are what `login.html`, `order.html` and the menu pages use.
-They live in `src/routes/checkout.js` (outside `/api`). Logging in returns a `token`; the browser
-keeps it and `apiRequest` sends it as `Authorization: Bearer <token>`. Routes marked 🔒 answer
-`401 { "error": "You need to log in to order", "needLogin": true }` without a valid token.
+They live in `src/routes/checkout.js` (outside `/api`). Logging in returns a `token` (the same JWT as
+`/api/auth/login`); the browser keeps it and `apiRequest` sends it as `Authorization: Bearer <token>`.
+Routes marked 🔒 answer `401 { "error": "You need to log in", "needLogin": true }` without a valid token.
 Sessions are kept in memory, so after a restart users have to log in again.
 
 | Method | Path | What it does | Success | Errors |
@@ -550,7 +595,7 @@ can be managed from `orders.html`.
 
 ## Tests
 
-`npm test` runs 74 Jest + Supertest tests against the app (without opening a port, because
+`npm test` runs 89 Jest + Supertest tests against the app (without opening a port, because
 `src/app.js` does not call `listen`). `tests/setupEnv.js` sets `DATABASE_FILE=:memory:`, so every test
 file gets its own fresh database built from the migrations and the seed:
 
@@ -561,6 +606,9 @@ file gets its own fresh database built from the migrations and the seed:
 | `tests/complaints.test.js` | CRUD, filters, stats, default status, email in lower case, `createdAt` kept on PUT |
 | `tests/messages.test.js` | CRUD, filters, search, stats, default status, empty PATCH |
 | `tests/newResources.test.js` | CRUD of riders, coupons, orders and reviews; relations (400) and duplicate coupon (409); restaurant search, filters and `/stats` |
+| `tests/auth.test.js` | sign-up (hash stored, 400, 409), login (200, 401), `/api/auth/me` with a missing, forged or expired token (401), admin-only routes (401 / 403), review owner rules, old web login |
+
+The CRUD tests log in as the admin first (`tests/helpers.js`), because creating, editing and deleting need a token.
 
 ## Postman
 
@@ -570,12 +618,15 @@ file gets its own fresh database built from the migrations and the seed:
 
 The collection variable `baseUrl` is `http://localhost:3000/api`, so every request reads
 `{{baseUrl}}/<resource>`; `siteUrl` (`http://localhost:3000`) is used for the login and order flow.
-It has 11 folders: `0. Health`, one CRUD folder per resource (`1. Restaurants` … `8. Messages`),
+It has 12 folders: `0. Health`, `0b. Auth` (sign-up, login, the protected `GET /auth/me`, and the
+401 and 403 cases), one CRUD folder per resource (`1. Restaurants` … `8. Messages`),
 `9. Login and orders` and `10. Errors` (unknown route, bad JSON, and `GET /src/app.js` returning 404
 to show the server code cannot be downloaded). Each CRUD folder creates an item first and saves its
 id in a variable (`restaurantId`, `riderId`…), then gets, replaces and deletes it. It also includes
 invalid POSTs showing the 400 error array, the filters and every `/stats`. Every request has tests
-(`pm.test`).
+(`pm.test`). `0b. Auth` logs in as the admin and saves the token in `{{token}}`; the collection sends
+it as a Bearer token in every request (its **Authorization** tab), and the requests that must run
+without a login use **No Auth**.
 
 `postman/collections/Globo API/` (plus `postman/globals/` and `.postman/`) is the same API saved in
 Postman's newer folder format by the Postman app. It is a shorter copy: folders 0–7 only (no

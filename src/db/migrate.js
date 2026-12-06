@@ -60,7 +60,16 @@ if (require.main === module) {
     // Delete the database and the files SQLite keeps next to it, if they exist.
     const dbPath = path.resolve(ROOT, file);
     for (const suffix of ["", "-journal", "-wal", "-shm"]) {
-      fs.rmSync(dbPath + suffix, { force: true });
+      try {
+        fs.rmSync(dbPath + suffix, { force: true });
+      } catch (err) {
+        // On Windows a file that another program has open cannot be deleted.
+        if (err.code === "EPERM" || err.code === "EBUSY") {
+          console.error(`Cannot delete ${file}: it is open. Stop the server (npm start / npm run dev) and try again.`);
+          process.exit(1);
+        }
+        throw err;
+      }
     }
     console.log(`Deleted ${path.relative(ROOT, dbPath)}`);
   }

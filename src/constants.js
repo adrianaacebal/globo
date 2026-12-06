@@ -54,13 +54,16 @@ const COMPLAINT_STATUSES = ["open", "in progress", "resolved"];
 const MESSAGE_SUBJECTS = ["order", "restaurant", "account", "other"];
 // Estados de un mensaje de contacto
 const MESSAGE_STATUSES = ["new", "read", "answered"];
+// Formas de pago de un pedido de la web
+const PAYMENT_METHODS = ["cash", "card"];
 
 // En Node cada archivo es un modulo (module). module.exports es lo que el archivo "saca
 // afuera": otros modulos pueden usarlo con require("./constants") o, por ejemplo,
-// const { AREAS } = require("../constants"). Lo que no se exporta queda privado: por eso
-// BRANDS (el objeto completo) no sale de este archivo, solo sus claves (BRAND_KEYS).
+// const { AREAS } = require("../constants"). Ahora tambien se exporta
+// BRANDS (con los nombres para mostrar) lo usa GET /api/options para rellenar los <select>.
 // La forma { BRAND_KEYS, AREAS, ... } es un atajo de { BRAND_KEYS: BRAND_KEYS, AREAS: AREAS, ... }.
 module.exports = {
+  BRANDS,
   BRAND_KEYS,
   AREAS,
   TYPES,
@@ -73,4 +76,5 @@ module.exports = {
   COMPLAINT_STATUSES,
   MESSAGE_SUBJECTS,
   MESSAGE_STATUSES,
+  PAYMENT_METHODS,
 };

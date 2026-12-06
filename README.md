@@ -33,6 +33,24 @@ fake values:
 
 The port can be changed with the `PORT` environment variable.
 
+### React app (`client/`)
+
+The React front end (Vite) lives in `client/`. Start the API first (`npm start`, port 3000), then in a
+second terminal:
+
+    cd client
+    npm install
+    npm run dev              -> open http://localhost:5173
+
+Vite forwards every `/api` request to the API on port 3000 (`client/vite.config.js`), so the browser
+sees one origin and no CORS set-up is needed. So far it has the Part B pages: **Sign up** and **Log in**
+forms (each 400 error under its field, 401 and 409 as a message), the logged-in state in the menu
+(`Hello, <name>`) with a **Log out** button, and a protected **My account** page. `client/src/api.js` is
+the only place that calls `fetch`, and `client/src/context/AuthContext.jsx` shares the user,
+`login()`, `signup()` and `logout()`. The token is kept in `localStorage`, so a reload keeps you
+logged in; when the API answers 401 to a request with a token (it expired), the app logs out and
+goes to the login page. The other pages of `public/` move to React in Part C.
+
 ### Demo users
 
 | Name | Email | Password | Role |
@@ -63,6 +81,7 @@ src/
   controllers/         the logic of each resource + authController.js and checkoutController.js
   validators/          one schema per resource; common.js validates any body or query
   middleware/          logger, validateId (:id), auth (JWT: requireAuth, requireRole), errors (404, 409, 500)
+client/                the React app (Vite): api.js, context/AuthContext.jsx, components/, pages/
 migrations/            001_init.sql (one table per resource), 002_users.sql, 003_user_orders.sql,
                        004_auth.sql (password_hash, role, reviews.user_id)
 seed.sql               demo rows: 30 restaurants, 38 dishes, 5 riders, 3 coupons, 10 orders,

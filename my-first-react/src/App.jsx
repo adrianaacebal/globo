@@ -23,7 +23,14 @@ export default function App() {
             </Protected>
           }
         />
-        <Route path="list/:id" element={<ItemPage />} />
+        <Route
+          path="list/:id"
+          element={
+            <Protected>
+              <ItemPage />
+            </Protected>
+          }
+        />
         <Route path="login" element={<Login />} />
         <Route path="*" element={<p>Page not found.</p>} />
       </Route>

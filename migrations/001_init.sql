@@ -42,7 +42,7 @@ CREATE TABLE riders (
 CREATE TABLE coupons (
   id         INTEGER PRIMARY KEY,
   code       TEXT    NOT NULL UNIQUE CHECK (length(code) BETWEEN 3 AND 20 AND code = upper(code)),
-  percent    INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 90),
+  percent    INTEGER NOT NULL CHECK (typeof(percent) = 'integer' AND percent BETWEEN 1 AND 90),
   active     INTEGER NOT NULL CHECK (active IN (0, 1)),
   order_type TEXT    NOT NULL CHECK (order_type IN ('all', 'delivery', 'pickup'))
 );
@@ -72,7 +72,7 @@ CREATE TABLE reviews (
   id            INTEGER PRIMARY KEY,
   restaurant_id INTEGER NOT NULL REFERENCES restaurants (id) ON DELETE CASCADE,
   author        TEXT    NOT NULL CHECK (length(author) BETWEEN 2 AND 40),
-  rating        INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  rating        INTEGER NOT NULL CHECK (typeof(rating) = 'integer' AND rating BETWEEN 1 AND 5),
   comment       TEXT    NOT NULL CHECK (length(comment) BETWEEN 3 AND 300),
   verified      INTEGER NOT NULL CHECK (verified IN (0, 1))
 );
@@ -82,10 +82,10 @@ CREATE INDEX idx_reviews_restaurant ON reviews (restaurant_id);
 CREATE TABLE complaints (
   id         INTEGER PRIMARY KEY,
   name       TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 60),
-  email      TEXT NOT NULL CHECK (length(email) <= 100 AND email LIKE '%_@_%._%'),
+  email      TEXT NOT NULL CHECK (length(email) <= 100 AND email LIKE '%_@_%._%' AND email = lower(email)),
   brand      TEXT NOT NULL CHECK (brand IN ('burgerking', 'mcdonalds', 'sushita', 'telepizza', 'honestgreens')),
   type       TEXT NOT NULL CHECK (type IN ('delivery', 'food', 'payment', 'other')),
-  date       TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  date       TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(date) = date),  -- a real calendar day; "not in the future" stays in the validator (CHECK cannot use 'now')
   message    TEXT NOT NULL CHECK (length(message) BETWEEN 10 AND 1000),
   status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in progress', 'resolved')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -95,7 +95,7 @@ CREATE TABLE complaints (
 CREATE TABLE messages (
   id         INTEGER PRIMARY KEY,
   name       TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 60),
-  email      TEXT NOT NULL CHECK (length(email) <= 100 AND email LIKE '%_@_%._%'),
+  email      TEXT NOT NULL CHECK (length(email) <= 100 AND email LIKE '%_@_%._%' AND email = lower(email)),
   subject    TEXT NOT NULL CHECK (subject IN ('order', 'restaurant', 'account', 'other')),
   message    TEXT NOT NULL CHECK (length(message) BETWEEN 10 AND 1000),
   status     TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'read', 'answered')),

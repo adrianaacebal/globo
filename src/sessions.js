@@ -10,7 +10,7 @@
 // conectado) y checkoutController.js (mira si hay usuario para aplicar su descuento).
 // =====================================================================================
 const crypto = require("crypto");
-const store = require("./data/store");
+const models = require("./models");
 
 // Un Map es como un diccionario: guarda pares clave -> valor. Aqui: token -> email del usuario.
 // Al estar en una variable (en memoria) y no en un archivo, se pierde al reiniciar el servidor.
@@ -34,8 +34,8 @@ function userFromRequest(req) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   // Buscamos el token en el Map. Si no existe, get devuelve undefined.
   const email = sessions.get(token);
-  // Con el email buscamos el usuario en el store (los usuarios se guardan en data/users.json).
-  return email ? store.users.find((u) => u.email === email) : null;
+  // Con el email buscamos el usuario en la base de datos (tabla users).
+  return email ? models.users.findByEmail(email) : null;
 }
 
 // Exportamos las dos funciones; el Map "sessions" queda privado dentro de este modulo.

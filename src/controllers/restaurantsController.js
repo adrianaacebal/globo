@@ -11,18 +11,14 @@
 //     validateId, que responde 400 si el id no es un entero positivo).
 //   - res (respuesta): para contestar con un codigo HTTP y un JSON.
 //
-// Pasos tipicos: validar con restaurantsValidator.js -> usar el store (src/data/store.js)
-// -> responder con el codigo adecuado. Cubre todo el CRUD: Create, Read, Update y Delete.
+// Pasos tipicos: validar con restaurantsValidator.js -> usar el modelo (src/models/restaurantsModel.js,
+// el unico que escribe SQL) -> responder con el codigo adecuado. Cubre todo el CRUD.
 // =====================================================================================
-// store: la "base de datos" en memoria. store.restaurants tiene all, findById, create, replace, update, remove
-const store = require("../data/store");
+// models: la capa de datos (SQLite). models.restaurants tiene all, findById, create, replace,
+// update, remove y ademas list(filtros) y stats(filtros), que filtran y cuentan en SQL.
+const models = require("../models");
 // Validators: comprueban el body (validateRestaurant) y los filtros de la query (validateRestaurantQuery)
 const { validateRestaurant, validateRestaurantQuery } = require("../validators/restaurantsValidator");
-// Utilidades:
-//   normalize -> pasa un texto a minusculas sin tildes ni simbolos, para comparar textos
-//   countBy   -> cuenta cuantos hay de cada valor: countBy(lista, "area") -> { Centro: 4, Retiro: 2 }
-//   round2    -> redondea a 2 decimales (aqui no se llega a usar)
-const { normalize, countBy, round2 } = require("../utils");
 
 // Respuesta 404 Not Found reutilizable: el restaurante con ese id no existe
 const notFound = (res) => res.status(404).json({ error: "Restaurant not found" });
@@ -41,29 +37,11 @@ function restaurantStats(req, res) {
   const { valid, value: filters, errors } = validateRestaurantQuery(req.query);
   // Filtros incorrectos -> 400. "return" corta la funcion para no seguir ni responder dos veces
   if (!valid) return res.status(400).json({ errors });
-  // filter se queda solo con los restaurantes que cumplen TODOS los filtros enviados.
-  // Cada linea: "si no hay filtro de X, vale cualquiera; si lo hay, tiene que coincidir".
-  // delivery se compara con "=== undefined" porque false es un filtro valido (?delivery=false).
-  // search busca el texto dentro del nombre, sin importar mayusculas ni tildes (normalize).
-  const list = store.restaurants.all().filter(
-    (r) =>
-      (!filters.brand || r.brand === filters.brand) &&
-      (!filters.area || r.area === filters.area) &&
-      (!filters.type || r.type === filters.type) &&
-      (filters.delivery === undefined || r.delivery === filters.delivery) &&
-      (!filters.search || normalize(r.name).includes(normalize(filters.search)))
-  );
-  // Respondemos 200 (res.json sin status = 200 por defecto) con:
+  // El modelo calcula todo en SQL con los mismos filtros (WHERE ... LIKE ?, COUNT, SUM, GROUP BY):
   //   total        -> cuantos restaurantes hay
-  //   withDelivery -> cuantos hacen delivery (filtramos los que tienen delivery = true y contamos)
-  //   byBrand / byArea / byType -> cuantos hay de cada marca, zona y tipo de comida (countBy)
-  res.json({
-    total: list.length,
-    withDelivery: list.filter((r) => r.delivery).length,
-    byBrand: countBy(list, "brand"),
-    byArea: countBy(list, "area"),
-    byType: countBy(list, "type"),
-  });
+  //   withDelivery -> cuantos hacen delivery
+  //   byBrand / byArea / byType -> cuantos hay de cada marca, zona y tipo de comida
+  res.json(models.restaurants.stats(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -79,17 +57,10 @@ function listRestaurants(req, res) {
   const { valid, value: filters, errors } = validateRestaurantQuery(req.query);
   // Si hay errores -> 400 y terminamos con return
   if (!valid) return res.status(400).json({ errors });
-  // Mismo filtrado que en restaurantStats: solo pasan los que cumplen todos los filtros
-  const result = store.restaurants.all().filter(
-    (r) =>
-      (!filters.brand || r.brand === filters.brand) &&
-      (!filters.area || r.area === filters.area) &&
-      (!filters.type || r.type === filters.type) &&
-      (filters.delivery === undefined || r.delivery === filters.delivery) &&
-      (!filters.search || normalize(r.name).includes(normalize(filters.search)))
-  );
+  // El filtrado lo hace la base de datos: el modelo construye un WHERE con un ? por filtro.
+  // search busca el texto dentro del nombre sin importar mayusculas ni tildes (normalize(name) LIKE ?).
   // 200 OK por defecto con la lista filtrada
-  res.json(result);
+  res.json(models.restaurants.list(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -101,8 +72,8 @@ function listRestaurants(req, res) {
 //   404 Not Found   -> no existe un restaurante con ese id
 // -------------------------------------------------------------------------------------
 function getRestaurant(req, res) {
-  // Buscamos por id en el store: devuelve el restaurante o null
-  const restaurant = store.restaurants.findById(req.id);
+  // Buscamos por id en la base de datos: devuelve el restaurante o null
+  const restaurant = models.restaurants.findById(req.id);
   // No existe -> 404 (return para parar aqui)
   if (!restaurant) return notFound(res);
   // Existe -> 200 con el restaurante
@@ -122,8 +93,8 @@ function createRestaurant(req, res) {
   const { valid, value, errors } = validateRestaurant(req.body);
   // Datos incorrectos -> 400 con la lista de errores
   if (!valid) return res.status(400).json({ errors });
-  // Lo guardamos en el store, que le pone un id nuevo automaticamente
-  const created = store.restaurants.create(value);
+  // Lo guardamos en la base de datos, que le pone un id nuevo automaticamente
+  const created = models.restaurants.create(value);
   // 201 Created + cabecera "Location" con la URL del nuevo recurso (p. ej. /api/restaurants/9)
   // req.baseUrl es la parte de la URL donde esta montado el router: "/api/restaurants"
   res.status(201).location(`${req.baseUrl}/${created.id}`).json(created);
@@ -139,12 +110,12 @@ function createRestaurant(req, res) {
 // -------------------------------------------------------------------------------------
 function replaceRestaurant(req, res) {
   // Primero comprobamos que existe; si no, 404
-  if (!store.restaurants.findById(req.id)) return notFound(res);
+  if (!models.restaurants.findById(req.id)) return notFound(res);
   // Validamos el body completo (todos los campos obligatorios, como en POST)
   const { valid, value, errors } = validateRestaurant(req.body);
   if (!valid) return res.status(400).json({ errors });
   // replace sustituye todos los campos (el id se mantiene) y devuelve el resultado -> 200
-  res.json(store.restaurants.replace(req.id, value));
+  res.json(models.restaurants.replace(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -158,12 +129,12 @@ function replaceRestaurant(req, res) {
 // -------------------------------------------------------------------------------------
 function updateRestaurant(req, res) {
   // Si no existe -> 404
-  if (!store.restaurants.findById(req.id)) return notFound(res);
+  if (!models.restaurants.findById(req.id)) return notFound(res);
   // { partial: true }: los campos que no se envian no son obligatorios
   const { valid, value, errors } = validateRestaurant(req.body, { partial: true });
   if (!valid) return res.status(400).json({ errors });
   // update cambia solo los campos recibidos y devuelve el restaurante actualizado -> 200
-  res.json(store.restaurants.update(req.id, value));
+  res.json(models.restaurants.update(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -176,7 +147,7 @@ function updateRestaurant(req, res) {
 // -------------------------------------------------------------------------------------
 function deleteRestaurant(req, res) {
   // remove devuelve true si lo borro y false si no existia -> 404
-  if (!store.restaurants.remove(req.id)) return notFound(res);
+  if (!models.restaurants.remove(req.id)) return notFound(res);
   // 204 No Content: ha ido bien pero no hay nada que devolver, por eso .end() sin JSON
   res.status(204).end();
 }

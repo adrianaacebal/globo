@@ -16,28 +16,11 @@
 //
 // Codigos HTTP usados: 200 OK · 201 Created · 204 No Content · 400 Bad Request · 404 Not Found
 // =====================================================================================
-// store = capa de datos (all, findById, create, replace, update, remove). Nunca tocamos los arrays.
-const store = require("../data/store");
+// models = capa de datos (SQLite): all, findById, create, replace, update, remove, list y stats.
+const models = require("../models");
 // Validators: comprueban que los datos del formulario o de la URL son correctos.
 // Devuelven siempre { valid, value, errors } (ver src/validators/common.js).
 const { validateMessage, validateMessageQuery } = require("../validators/messagesValidator");
-// normalize: texto en minusculas y sin tildes para comparar · countBy: cuenta por valor
-const { normalize, countBy } = require("../utils");
-
-// Funcion auxiliar (no es un endpoint): filtra la lista con los filtros de la URL.
-// ?search=&subject=&status=  (search busca en el nombre, el email y el texto)
-// Para cada filtro: si no se ha pedido, vale todo; si se ha pedido, tiene que coincidir.
-function filterMessages(list, filters) {
-  // Texto de busqueda normalizado para comparar sin importar mayusculas ni tildes
-  const search = normalize(filters.search);
-  return list.filter(
-    (m) =>
-      (!filters.subject || m.subject === filters.subject) &&
-      (!filters.status || m.status === filters.status) &&
-      // Juntamos nombre + email + mensaje y miramos si contiene el texto buscado
-      (!search || normalize(m.name + m.email + m.message).includes(search))
-  );
-}
 
 // Atajo para responder 404 (no encontrado) siempre igual
 const notFound = (res) => res.status(404).json({ error: "Message not found" });
@@ -57,8 +40,8 @@ function listMessages(req, res) {
   const { valid, value: filters, errors } = validateMessageQuery(req.query);
   // "return" hace que la funcion termine aqui y no se intente responder dos veces
   if (!valid) return res.status(400).json({ errors });
-  // Los nuevos se guardan al final, asi que reverse() los pone primero. res.json -> 200
-  res.json(filterMessages(store.messages.all(), filters).reverse());
+  // La base de datos los devuelve del mas nuevo al mas antiguo (ORDER BY id DESC). res.json -> 200
+  res.json(models.messages.list(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -71,15 +54,8 @@ function listMessages(req, res) {
 function messageStats(req, res) {
   const { valid, value: filters, errors } = validateMessageQuery(req.query);
   if (!valid) return res.status(400).json({ errors });
-  const list = filterMessages(store.messages.all(), filters);
-  res.json({
-    // Cuantos mensajes hay
-    total: list.length,
-    // Cuantos de cada estado, ej: { new: 3, answered: 1 }
-    byStatus: countBy(list, "status"),
-    // Cuantos de cada asunto
-    bySubject: countBy(list, "subject"),
-  });
+  // Las estadisticas las calcula la base de datos (COUNT, SUM, AVG, GROUP BY) con los mismos filtros.
+  res.json(models.messages.stats(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -92,7 +68,7 @@ function messageStats(req, res) {
 // -------------------------------------------------------------------------------------
 function getMessage(req, res) {
   // req.id lo ha dejado preparado el middleware validateId
-  const message = store.messages.findById(req.id);
+  const message = models.messages.findById(req.id);
   // findById devuelve null si no lo encuentra
   if (!message) return notFound(res);
   res.json(message);
@@ -111,8 +87,8 @@ function createMessage(req, res) {
   const { valid, value, errors } = validateMessage(req.body);
   if (!valid) return res.status(400).json({ errors });
   // 2) Guardar. La fecha de creacion (createdAt) la pone el SERVIDOR con la hora actual,
-  //    asi nadie puede inventarsela. El store le pone el id.
-  const created = store.messages.create({ ...value, createdAt: new Date().toISOString() });
+  //    asi nadie puede inventarsela. SQLite le pone el id.
+  const created = models.messages.create({ ...value, createdAt: new Date().toISOString() });
   // 3) Responder 201 Created con la URL del recurso nuevo en la cabecera Location
   res.status(201).location(`${req.baseUrl}/${created.id}`).json(created);
 }
@@ -127,13 +103,13 @@ function createMessage(req, res) {
 // -------------------------------------------------------------------------------------
 function replaceMessage(req, res) {
   // Necesitamos el actual para no perder su fecha de creacion
-  const current = store.messages.findById(req.id);
+  const current = models.messages.findById(req.id);
   if (!current) return notFound(res);
   // Validacion completa (todos los campos obligatorios)
   const { valid, value, errors } = validateMessage(req.body);
   if (!valid) return res.status(400).json({ errors });
   // Sustituimos los datos pero mantenemos el createdAt original -> 200
-  res.json(store.messages.replace(req.id, { ...value, createdAt: current.createdAt }));
+  res.json(models.messages.replace(req.id, { ...value, createdAt: current.createdAt }));
 }
 
 // -------------------------------------------------------------------------------------
@@ -145,12 +121,12 @@ function replaceMessage(req, res) {
 //   404 -> no existe ninguno con ese id
 // -------------------------------------------------------------------------------------
 function updateMessage(req, res) {
-  if (!store.messages.findById(req.id)) return notFound(res);
+  if (!models.messages.findById(req.id)) return notFound(res);
   // partial: true -> los campos que no llegan no son obligatorios
   const { valid, value, errors } = validateMessage(req.body, { partial: true });
   if (!valid) return res.status(400).json({ errors });
   // update solo cambia los campos recibidos y devuelve el mensaje completo -> 200
-  res.json(store.messages.update(req.id, value));
+  res.json(models.messages.update(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -163,7 +139,7 @@ function updateMessage(req, res) {
 // -------------------------------------------------------------------------------------
 function deleteMessage(req, res) {
   // remove devuelve false si no existia -> 404
-  if (!store.messages.remove(req.id)) return notFound(res);
+  if (!models.messages.remove(req.id)) return notFound(res);
   // 204 No Content: .end() cierra la respuesta sin mandar JSON
   res.status(204).end();
 }

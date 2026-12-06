@@ -1,4 +1,4 @@
-# GLOBO food ordering — Practice 1
+# GLOBO food ordering — Practice 2
 
 Authors: Adriana Acebal, María Cuadrado
 Resources: **restaurants** (main), dishes, riders, coupons, orders, reviews, complaints, messages
@@ -9,22 +9,40 @@ delivery or pickup order. Admin pages manage every resource through the REST API
 
 ## Run it
 
-Requires Node 18+. Nothing else.
+Requires Node 20.6+ (for `--env-file`).
 
     npm install
-    npm start          -> open http://localhost:3000
+    cp .env.example .env     -> then write your own JWT_SECRET in .env
+    npm run db:reset         -> creates app.db from migrations/ and seed.sql
+    npm start                -> open http://localhost:3000
 
-`npm run dev` restarts the server on every save (`node --watch`). `npm test` runs the Jest + Supertest
-tests in `tests/`. The port can be changed with the `PORT` environment variable.
+`.env` holds the real values and is never committed; `.env.example` shows the variable names with
+fake values:
 
-> **Work in progress (branch `learn-restaurants`)** — the restaurants router is being rebuilt step by
-> step. `src/controllers/restaurantsController.js` and `src/validators/restaurantsValidator.js` already
-> have all seven operations, but `src/routes/restaurants.js` only wires **`POST /api/restaurants`**
-> for now. Until the other six routes are added back, `GET`/`PUT`/`PATCH`/`DELETE /api/restaurants…`
-> return the JSON 404, the pages that list restaurants (`restaurants.html`, `search.html`,
-> `order.html`) show an error, and 14 of the 74 tests fail (`tests/restaurants.test.js` and the
-> restaurants block of `tests/newResources.test.js`). This README describes the API as it will be
-> once the router is finished.
+| Variable | What it is |
+|---|---|
+| `DATABASE_FILE` | the SQLite file, relative to the project folder (`./app.db`) |
+| `JWT_SECRET` | the secret that signs the login tokens (Part B). Use a long random string |
+
+| Script | What it does |
+|---|---|
+| `npm run db:reset` | deletes the database, runs every migration and inserts the demo rows of `seed.sql` |
+| `npm run db:migrate` | runs only the migrations that the database has not run yet (keeps the data) |
+| `npm start` / `npm run dev` | starts the server (`dev` restarts it on every save) |
+| `npm test` | runs the Jest + Supertest tests on a database in memory (never touches `app.db`) |
+
+The port can be changed with the `PORT` environment variable.
+
+### Demo users
+
+| Name | Email | Password |
+|---|---|---|
+| Alice | alice@example.com | password123 |
+| Bob | bob@example.com | password456 |
+| Ana | ana@example.com | password789 |
+| Carlos | carlos@example.com | password012 |
+
+On `login.html` type the name, the email and the password.
 
 ## Project structure
 
@@ -36,14 +54,18 @@ src/
   utils.js             normalize (case/accent-insensitive), pickOption, countBy, round2
   pricing.js           welcome code (10 %) and delivery fee rules
   sessions.js          login tokens (in memory)
+  db/connection.js     opens the SQLite database once (foreign keys on, normalize() for searches)
+  db/migrate.js        runs the pending migrations (npm run db:migrate / db:reset)
+  models/              the only code that runs SQL: one model per resource + usersModel.js;
+                       index.js hands the connection to every model, sql.js has the shared CRUD
   routes/              one thin router per resource + checkout.js (web order flow)
   controllers/         the logic of each resource + authController.js and checkoutController.js
   validators/          one schema per resource; common.js validates any body or query
   middleware/          logger, validateId (:id), requireUser (Bearer token), errors (404 + 500)
-  data/store.js        data layer: all() findById() find() create() replace() update() remove()
-  data/seed.js         initial data (30 restaurants, 38 dishes, 5 riders, 3 coupons, 3 orders,
-                       5 reviews, 3 complaints, 3 messages)
-data/users.json        registered users (written by the server)
+migrations/            001_init.sql (one table per resource), 002_users.sql, 003_user_orders.sql
+seed.sql               demo rows: 30 restaurants, 38 dishes, 5 riders, 3 coupons, 10 orders,
+                       10 reviews, 3 complaints, 3 messages and the demo users
+.env.example           the variable names of .env, with fake values
 public/                the web pages, CSS, images and browser scripts (public/js/)
 tests/                 Jest + Supertest tests (restaurants, dishes, complaints, messages, newResources)
 postman/               Postman collection (see Postman below)
@@ -54,13 +76,32 @@ starter_functions.js   Session 9 lab, part 1 (not used by the app)
 ## Resources
 
 Every resource has its own router (`src/routes/`), controller (`src/controllers/`) and validator
-(`src/validators/`). Controllers only talk to `src/data/store.js` (in-memory store + seed data in
-`src/data/seed.js`). For every resource: the `id` is generated by the server and ignored if sent,
+(`src/validators/`). Controllers only talk to the models in `src/models/`, and the models are the only code
+that runs SQL: routes → controllers → models → database. For every resource: the `id` is generated by the server and ignored if sent,
 unknown fields are stripped, and text is trimmed. Values from fixed lists are accepted in any case
 and without accents (`chamberi` → `Chamberí`) and stored with their official spelling.
 
-The resources live in memory, so every restart goes back to the seed data. Only users are saved to
-disk (`data/users.json`), so accounts and their order history survive a restart.
+Everything is saved in the SQLite file `app.db`, so the data survives a restart. `npm run db:reset`
+goes back to the demo data.
+
+### Database
+
+One table per resource (`migrations/001_init.sql`), plus `users` (`002_users.sql`) and the order
+history of each user (`003_user_orders.sql`: `user_orders` and its lines, `user_order_items`). The
+CHECK constraints repeat the rules of the validators, and every relationship is a foreign key:
+
+| Foreign key | ON DELETE | Why |
+|---|---|---|
+| `orders.restaurant_id` → `restaurants` | RESTRICT | an order is a record of money paid: a restaurant with orders cannot be deleted (409) |
+| `orders.rider_id` → `riders` | SET NULL | if a rider leaves, their orders stay, without a rider |
+| `reviews.restaurant_id` → `restaurants` | CASCADE | a review only makes sense with its restaurant |
+| `user_orders.user_id` → `users` | CASCADE | the history belongs to the account |
+| `user_order_items.order_id` → `user_orders` | CASCADE | a line only exists inside its order |
+
+Every value goes through a `?` placeholder. Filters and `/stats` run in SQL (`WHERE … LIKE ?`,
+`COUNT`, `SUM`, `AVG`, `GROUP BY`); the search uses `normalize(column) LIKE ?`, a SQL function
+registered in `src/db/connection.js`, so it still ignores case and accents. A change to the database
+that breaks a rule answers **409** (a repeated unique value, or deleting a restaurant that has orders).
 
 ### restaurants (main resource)
 
@@ -503,14 +544,15 @@ Price rules (`src/pricing.js`, `checkoutController.js`):
   type (can be reused), or the user's own **welcome code** (10 %, only once).
 - `total` = subtotal + delivery fee − discount, rounded to cents.
 
-A confirmed order is saved in the user's history (`data/users.json`) and also created in
+A confirmed order is saved in the user's history (tables `user_orders` and `user_order_items`) and also created in
 `/api/orders` with status `pending`, `riderId: null` and `paid: true` only when paying by card, so it
 can be managed from `orders.html`.
 
 ## Tests
 
 `npm test` runs 74 Jest + Supertest tests against the app (without opening a port, because
-`src/app.js` does not call `listen`):
+`src/app.js` does not call `listen`). `tests/setupEnv.js` sets `DATABASE_FILE=:memory:`, so every test
+file gets its own fresh database built from the migrations and the seed:
 
 | File | What it covers |
 |---|---|
@@ -520,12 +562,10 @@ can be managed from `orders.html`.
 | `tests/messages.test.js` | CRUD, filters, search, stats, default status, empty PATCH |
 | `tests/newResources.test.js` | CRUD of riders, coupons, orders and reviews; relations (400) and duplicate coupon (409); restaurant search, filters and `/stats` |
 
-See the note at the top: while the restaurants router is being rebuilt, the 14 restaurant tests fail.
-
 ## Postman
 
 1. In Postman: **Import** → choose `postman/globo.postman_collection.json` (Collection v2.1).
-2. Start a fresh server with `npm start`.
+2. Start a fresh server: `npm run db:reset`, then `npm start`.
 3. Open the collection → **Run** → run all folders in order.
 
 The collection variable `baseUrl` is `http://localhost:3000/api`, so every request reads
@@ -570,7 +610,7 @@ that calls `fetch`. Each page has its own script in `public/js/`.
 `login.html`, `order.html` and `complaint.html`; it only prints to the browser console and does not
 change the page. Styles are in `public/css/styles.css` (the four menu pages also load
 `theme-burger.css`), dish photos in `public/images/`.
-a ve
+
 `crud.js` is shared by the eight admin pages: it shows a loading, an error and an empty state, checks
 the form in the browser before sending it, shows each 400 message under its field, and updates the
 list after a create, edit or delete without reloading. Lists are built with `createElement` +
@@ -584,11 +624,11 @@ statuses…) are `<select>` elements in the HTML with exactly the values the val
   worked. Unknown query parameters are ignored, because they cannot be wrong.
 - **`express.static` is mounted after the `/api` routers and before the JSON 404 and the error
   handler**, and only serves `public/`. API paths are matched first, so a file can never hide an
-  endpoint; unknown routes still reach the JSON 404; and the server code (`src/`) and data (`data/`)
+  endpoint; unknown routes still reach the JSON 404; and the server code (`src/`) and the database
   cannot be downloaded.
 - **Searching and filtering happen on the server**: the browser only downloads the matching items,
   the rules (case and accent-insensitive search, valid values) live in one place, and `/stats` uses
-  exactly the same filters. A database could later do the filtering without touching the pages.
+  exactly the same filters. Since Practice 2 the database does the filtering, and the pages did not change.
 - Orders, reviews and coupons check their relations in the controller (the restaurant or rider must
   exist, coupon codes are unique), because validators only look at the body, not at the data.
 

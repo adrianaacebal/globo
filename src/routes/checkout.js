@@ -40,7 +40,7 @@ const requireUser = require("../middleware/requireUser");
 // las funciones que necesitamos de cada archivo (desestructuracion).
 // login -> src/controllers/authController.js
 const { login } = require("../controllers/authController");
-// getMenu -> src/controllers/dishesController.js (la carta sale de los platos del store)
+// getMenu -> src/controllers/dishesController.js (la carta sale de los platos de la base de datos)
 const { getMenu } = require("../controllers/dishesController");
 // Funciones del flujo de pedido -> src/controllers/checkoutController.js
 const { createOrder, calculateTotal, saveOrder, listOrders } = require("../controllers/checkoutController");

@@ -19,7 +19,7 @@
 //   Por SEGURIDAD. Todo lo que pasa en el navegador lo puede cambiar el usuario (por ejemplo
 //   con las herramientas de desarrollador). Si el navegador mandara "total: 1 €", alguien podria
 //   pagar menos. Por eso el navegador solo manda QUE platos quiere y CUANTOS, y el servidor busca
-//   los precios en su propia carta (store.dishes) y hace las cuentas. Lo mismo con los descuentos:
+//   los precios en su propia carta (models.dishes) y hace las cuentas. Lo mismo con los descuentos:
 //   el servidor comprueba que el codigo existe y que se puede usar.
 //
 // req.user: en las rutas protegidas (router.post("/order", requireUser, createOrder)) el
@@ -27,8 +27,8 @@
 //   Authorization; si no hay token valido responde 401 y el controlador ni se ejecuta.
 //   Si es valido, deja el usuario conectado en req.user.
 // =====================================================================================
-// store = capa de datos (restaurants, dishes, coupons, users, orders)
-const store = require("../data/store");
+// models = capa de datos (SQLite) (restaurants, dishes, coupons, users, orders)
+const models = require("../models");
 // userFromRequest(req) devuelve el usuario del token, o null si no hay sesion
 const { userFromRequest } = require("../sessions");
 // ORDER_TYPES = ["delivery", "pickup"]
@@ -74,7 +74,7 @@ function createOrder(req, res) {
   // Sacamos la marca del nombre ("Telepizza Gran Vía" -> "telepizza")
   const brand = brandKeyFromName(restaurant);
   // Todos los locales de esa marca (si la marca no se reconoce, lista vacia)
-  const brandLocals = brand ? store.restaurants.all().filter((r) => r.brand === brand) : [];
+  const brandLocals = brand ? models.restaurants.listByBrand(brand) : [];
   // Ningun local de esa marca -> 404 Not Found
   if (brandLocals.length === 0) {
     return res.status(404).json({ error: "Restaurant not found" });
@@ -119,7 +119,7 @@ function computePrice({ restaurant, items, type, travelMinutes, discountCode }, 
   }
 
   // La carta de esa marca (los precios salen de AQUI, del servidor, nunca del navegador)
-  const menu = store.dishes.all().filter((d) => d.brand === brand);
+  const menu = models.dishes.listByBrand(brand);
   // ---- SUBTOTAL: precio de la comida ----
   let subtotal = 0;
   for (const item of items) {
@@ -156,9 +156,7 @@ function computePrice({ restaurant, items, type, travelMinutes, discountCode }, 
     // Limpiamos el codigo: sin espacios y en mayusculas ("globo-3f9a1c " -> "GLOBO-3F9A1C")
     const code = String(discountCode).trim().toUpperCase();
     // Opcion A: un cupon de /api/coupons que exista, este activo y sirva para este tipo de pedido
-    const coupon = store.coupons.find(
-      (c) => c.code === code && c.active && (c.orderType === "all" || c.orderType === type)
-    );
+    const coupon = models.coupons.findUsable(code, type);
     if (coupon) {
       // Descuento = (comida + envio) x porcentaje del cupon
       discount = ((subtotal + deliveryFee) * coupon.percent) / 100;
@@ -236,9 +234,8 @@ function saveOrder(req, res) {
   if (price.error) return res.status(price.status).json({ error: price.error });
 
   // Montamos el pedido que se guarda en el historial del usuario
-  const order = {
-    // Date.now() = milisegundos desde 1970: sirve como id unico y sencillo
-    id: Date.now(),
+  // (el id lo pone la base de datos al guardarlo)
+  const newOrder = {
     // Fecha y hora actual en formato texto estandar (ISO)
     date: new Date().toISOString(),
     restaurant,
@@ -255,10 +252,10 @@ function saveOrder(req, res) {
     total: price.total,
   };
 
-  // Guardamos en el usuario: anadimos el pedido a su lista "orders" (historial).
-  // [...lista, nuevo] crea una lista nueva con lo que habia mas el pedido nuevo.
-  store.users.update(user.id, {
-    orders: [...(user.orders || []), order],
+  // Guardamos el pedido en el historial del usuario (tablas user_orders y user_order_items).
+  // addOrder lo devuelve tal como quedo guardado, ya con su id.
+  const order = models.users.addOrder(user.id, newOrder);
+  models.users.update(user.id, {
     // El codigo de bienvenida solo vale una vez (los cupones se pueden repetir)
     // Si ya estaba usado o se acaba de usar, queda en true para siempre.
     discountUsed: Boolean(user.discountUsed || price.usedWelcomeCode),
@@ -267,10 +264,10 @@ function saveOrder(req, res) {
   // Tambien se guarda en el recurso /api/orders para poder gestionarlo (estado, repartidor...)
   // Para eso necesitamos el id del local: lo buscamos por marca + zona.
   const brand = brandKeyFromName(restaurant);
-  const local = store.restaurants.find((r) => r.brand === brand && normalize(r.area) === normalize(location));
+  const local = brand ? models.restaurants.findByBrandAndArea(brand, location) : null;
   // Solo si encontramos el local (si no, el pedido queda solo en el historial del usuario)
   if (local) {
-    store.orders.create({
+    models.orders.create({
       customer: user.name,
       restaurantId: local.id,
       // Aun no tiene repartidor asignado: se pone despues desde la gestion de pedidos
@@ -297,10 +294,8 @@ function saveOrder(req, res) {
 //   401 -> no ha hecho login (lo responde requireUser)
 // -------------------------------------------------------------------------------------
 function listOrders(req, res) {
-  // req.user.orders puede no existir si nunca ha pedido -> usamos [] .
-  // slice() hace una copia para que reverse() no cambie la lista original.
-  // reverse() pone el mas nuevo primero. res.json -> 200.
-  res.json((req.user.orders || []).slice().reverse());
+  // La base de datos devuelve sus pedidos ya ordenados, el mas nuevo primero ([] si no tiene). -> 200.
+  res.json(models.users.listOrders(req.user.id));
 }
 
 // Exportamos las funciones para el router (src/routes/checkout.js)

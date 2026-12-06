@@ -1,15 +1,18 @@
 {
   "name": "globo",
   "version": "1.0.0",
-  "description": "GLOBO food ordering - Practice 1 (Express API + vanilla front end)",
+  "description": "GLOBO food ordering - Practice 2 (Express API + SQLite + React)",
   "private": true,
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
+    "start": "node --env-file=.env src/server.js",
+    "dev": "node --env-file=.env --watch src/server.js",
+    "db:migrate": "node --env-file=.env src/db/migrate.js",
+    "db:reset": "node --env-file=.env src/db/migrate.js --reset",
     "test": "jest"
   },
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "express": "^5.2.1"
   },
   "devDependencies": {
@@ -20,6 +23,9 @@
     "testEnvironment": "node",
     "roots": [
       "<rootDir>/tests"
+    ],
+    "setupFiles": [
+      "<rootDir>/tests/setupEnv.js"
     ]
   }
 }

@@ -9,9 +9,9 @@
 // =====================================================================================
 //
 // "crypto" es un modulo que viene con Node para generar datos aleatorios seguros.
-// store es nuestra capa de datos (src/data/store.js): aqui la usamos para mirar los usuarios.
+// models es nuestra capa de datos (src/models/): aqui la usamos para mirar los usuarios.
 const crypto = require("crypto");
-const store = require("./data/store");
+const models = require("./models");
 
 // Porcentaje de descuento del codigo de bienvenida (10%).
 // Las constantes en MAYUSCULAS son un convenio: valores fijos de configuracion.
@@ -47,8 +47,8 @@ function newDiscountCode() {
   do {
     // randomBytes(3) da 3 bytes aleatorios; en hexadecimal son 6 caracteres (0-9, A-F).
     code = "GLOBO-" + crypto.randomBytes(3).toString("hex").toUpperCase();
-  // store.users.find busca un usuario que ya tenga ese codigo: si existe, se genera otro.
-  } while (store.users.find((u) => u.discountCode === code));
+  // findByDiscountCode busca un usuario que ya tenga ese codigo: si existe, se genera otro.
+  } while (models.users.findByDiscountCode(code));
   return code;
 }
 

@@ -24,33 +24,13 @@
 //   200 OK · 201 Created (creado) · 204 No Content (borrado, sin cuerpo)
 //   400 Bad Request (datos mal enviados) · 404 Not Found (no existe ese pedido)
 // =====================================================================================
-// "store" es la capa de datos: guarda las colecciones (pedidos, restaurantes, repartidores...)
+// "models" es la capa de datos: una tabla de SQLite por recurso (pedidos, restaurantes, repartidores...)
 // y nos da funciones como all(), findById(), create(), replace(), update() y remove().
 // El controlador nunca toca los arrays directamente, siempre pasa por estas funciones.
-const store = require("../data/store");
+const models = require("../models");
 // Los "validators" comprueban que los datos que llegan son correctos (tipos, longitudes, opciones).
 // validateOrder revisa el body de un pedido y validateOrderQuery revisa los filtros de la URL.
 const { validateOrder, validateOrderQuery } = require("../validators/ordersValidator");
-// Funciones de ayuda: normalize (texto en minusculas y sin tildes para comparar),
-// countBy (cuenta cuantos hay de cada valor) y round2 (redondea a 2 decimales, es decir, a centimos).
-const { normalize, countBy, round2 } = require("../utils");
-
-// Funcion auxiliar (no es un endpoint): filtra la lista de pedidos segun los filtros de la URL.
-// ?search=&type=&status=&paid=  (search busca en el nombre del cliente)
-// Cada condicion es "si no hay filtro, vale cualquiera; si lo hay, tiene que coincidir".
-// Un pedido se queda en la lista solo si cumple TODAS las condiciones (por eso se usa &&).
-function filterOrders(list, filters) {
-  // Normalizamos el texto buscado para que "ANA" y "ana" o "Jose" y "José" coincidan
-  const search = normalize(filters.search);
-  return list.filter(
-    (o) =>
-      (!filters.type || o.type === filters.type) &&
-      (!filters.status || o.status === filters.status) &&
-      // paid es true/false, por eso se compara con undefined (false tambien es un filtro valido)
-      (filters.paid === undefined || o.paid === filters.paid) &&
-      (!search || normalize(o.customer).includes(search))
-  );
-}
 
 // Funcion auxiliar con REGLAS DE NEGOCIO (cosas que el validator no puede saber porque
 // necesitan mirar otros datos guardados):
@@ -59,12 +39,12 @@ function filterOrders(list, filters) {
 // Si la lista esta vacia, todo esta bien.
 function relationErrors(order) {
   const errors = [];
-  // Regla 1: el restaurantId tiene que ser de un restaurante que exista en el store
-  if (!store.restaurants.findById(order.restaurantId)) {
+  // Regla 1: el restaurantId tiene que ser de un restaurante que exista en la base de datos
+  if (!models.restaurants.findById(order.restaurantId)) {
     errors.push({ field: "restaurantId", message: `There is no restaurant with id ${order.restaurantId}` });
   }
   // Regla 2: si el pedido trae repartidor (riderId), ese repartidor tiene que existir
-  if (order.riderId && !store.riders.findById(order.riderId)) {
+  if (order.riderId && !models.riders.findById(order.riderId)) {
     errors.push({ field: "riderId", message: `There is no rider with id ${order.riderId}` });
   }
   // Regla 3: un pedido "pickup" (lo recoge el cliente en el local) no puede tener repartidor
@@ -95,8 +75,8 @@ function listOrders(req, res) {
   // Si algo esta mal respondemos 400. Se pone "return" para que la funcion TERMINE aqui:
   // sin el return seguiria ejecutandose e intentaria responder dos veces (y Express da error).
   if (!valid) return res.status(400).json({ errors });
-  // Cogemos todos los pedidos del store, los filtramos y los mandamos. Sin status -> 200.
-  res.json(filterOrders(store.orders.all(), filters));
+  // Pedimos a la base de datos los pedidos que cumplen los filtros y los mandamos. Sin status -> 200.
+  res.json(models.orders.list(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -110,24 +90,8 @@ function orderStats(req, res) {
   // Mismos pasos que listOrders: validar filtros y responder 400 si estan mal
   const { valid, value: filters, errors } = validateOrderQuery(req.query);
   if (!valid) return res.status(400).json({ errors });
-  const list = filterOrders(store.orders.all(), filters);
-  // reduce recorre la lista sumando el total de cada pedido: es lo que se ha facturado (revenue)
-  const revenue = list.reduce((acc, o) => acc + o.total, 0);
-  // Respondemos con un objeto resumen (200 por defecto)
-  res.json({
-    // Numero de pedidos
-    total: list.length,
-    // Cuantos estan pagados
-    paid: list.filter((o) => o.paid).length,
-    // Dinero total, redondeado a centimos
-    revenue: round2(revenue),
-    // Precio medio por pedido. Si no hay pedidos ponemos 0 para no dividir entre 0
-    averageTotal: list.length ? round2(revenue / list.length) : 0,
-    // Cuantos pedidos hay de cada estado, ej: { pending: 3, delivered: 5 }
-    byStatus: countBy(list, "status"),
-    // Cuantos hay de cada tipo, ej: { delivery: 6, pickup: 2 }
-    byType: countBy(list, "type"),
-  });
+  // Las estadisticas las calcula la base de datos (COUNT, SUM, AVG, GROUP BY) con los mismos filtros.
+  res.json(models.orders.stats(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -140,7 +104,7 @@ function orderStats(req, res) {
 // -------------------------------------------------------------------------------------
 function getOrder(req, res) {
   // req.id ya es un numero valido gracias al middleware validateId
-  const order = store.orders.findById(req.id);
+  const order = models.orders.findById(req.id);
   // findById devuelve null si no existe -> 404 (con return para terminar aqui)
   if (!order) return notFound(res);
   res.json(order);
@@ -162,9 +126,9 @@ function createOrder(req, res) {
   // 2) Comprobar las reglas de negocio (que existan restaurante y repartidor, etc.)
   const related = relationErrors(value);
   if (related.length) return res.status(400).json({ errors: related });
-  // 3) Guardar en el store. Usamos "value" (datos limpios), no req.body, para no guardar
-  //    campos extra o sin limpiar. El store le asigna un id nuevo.
-  const created = store.orders.create(value);
+  // 3) Guardar en la base de datos. Usamos "value" (datos limpios), no req.body, para no guardar
+  //    campos extra o sin limpiar. SQLite le asigna un id nuevo.
+  const created = models.orders.create(value);
   // 4) Responder 201 (Created). La cabecera Location dice la URL del nuevo pedido,
   //    ej: /api/orders/12 (req.baseUrl es "/api/orders").
   res.status(201).location(`${req.baseUrl}/${created.id}`).json(created);
@@ -181,7 +145,7 @@ function createOrder(req, res) {
 // -------------------------------------------------------------------------------------
 function replaceOrder(req, res) {
   // Primero comprobamos que el pedido existe; si no, 404
-  if (!store.orders.findById(req.id)) return notFound(res);
+  if (!models.orders.findById(req.id)) return notFound(res);
   // Validamos el body completo (todos los campos obligatorios)
   const { valid, value, errors } = validateOrder(req.body);
   if (!valid) return res.status(400).json({ errors });
@@ -189,7 +153,7 @@ function replaceOrder(req, res) {
   const related = relationErrors(value);
   if (related.length) return res.status(400).json({ errors: related });
   // replace sustituye todos los campos (el id se mantiene) y devuelve el pedido nuevo -> 200
-  res.json(store.orders.replace(req.id, value));
+  res.json(models.orders.replace(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -203,7 +167,7 @@ function replaceOrder(req, res) {
 // -------------------------------------------------------------------------------------
 function updateOrder(req, res) {
   // Guardamos el pedido actual porque lo necesitamos para revisar las reglas de negocio
-  const current = store.orders.findById(req.id);
+  const current = models.orders.findById(req.id);
   if (!current) return notFound(res);
   // { partial: true } le dice al validator que los campos que no vienen NO son obligatorios
   const { valid, value, errors } = validateOrder(req.body, { partial: true });
@@ -213,7 +177,7 @@ function updateOrder(req, res) {
   const related = relationErrors({ ...current, ...value });
   if (related.length) return res.status(400).json({ errors: related });
   // update cambia solo los campos recibidos y devuelve el pedido completo -> 200
-  res.json(store.orders.update(req.id, value));
+  res.json(models.orders.update(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -226,7 +190,7 @@ function updateOrder(req, res) {
 // -------------------------------------------------------------------------------------
 function deleteOrder(req, res) {
   // remove devuelve true si lo ha borrado y false si no existia -> en ese caso 404
-  if (!store.orders.remove(req.id)) return notFound(res);
+  if (!models.orders.remove(req.id)) return notFound(res);
   // .end() termina la respuesta sin mandar nada (por eso no usamos .json)
   res.status(204).end();
 }

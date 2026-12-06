@@ -5,7 +5,7 @@
 //   Es un "router" de Express: una lista de rutas (metodo HTTP + URL) y, para cada
 //   una, la funcion del controlador que la atiende. Es un router "fino": aqui NO hay
 //   logica (ni validar datos ni calcular nada); solo dice "esta URL -> esta funcion".
-//   La logica esta en src/controllers/messagesController.js y los datos en src/data/store.js.
+//   La logica esta en src/controllers/messagesController.js y los datos en src/models/ (SQLite).
 //
 // Donde se "monta"?
 //   En src/app.js:  app.use("/api/messages", messagesRouter);
@@ -17,7 +17,7 @@
 //
 // Flujo de una peticion:
 //   navegador -> app.js (middlewares: express.json, logger) -> ESTE router
-//   -> validateId (si la URL lleva :id) -> controlador -> store -> respuesta JSON
+//   -> validateId (si la URL lleva :id) -> controlador -> modelo (SQL) -> respuesta JSON
 //
 // Resumen CRUD (Create, Read, Update, Delete = Crear, Leer, Actualizar, Borrar):
 //   GET    /api/messages         -> Read   (listar)
@@ -71,7 +71,7 @@ router.get("/stats", c.messageStats); // antes de /:id para que "stats" no se le
 router.get("/:id", c.getMessage);
 // POST /api/messages -> crear un mensaje nuevo (CRUD: Create).
 // Los datos llegan en el body como JSON, p. ej. { "name": "Pedro", "email": "...", "subject": "order", "message": "..." }
-// El controlador los valida (validator) y, si estan bien, el store los guarda y
+// El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createMessage.
 router.post("/", c.createMessage);
 // PUT /api/messages/:id -> sustituir el mensaje ENTERO (CRUD: Update).

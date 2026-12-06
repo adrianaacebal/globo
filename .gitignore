@@ -2,3 +2,10 @@ node_modules/
 src_para_chatgpt.txt
 data/orders.json
 ~$*
+
+# Practice 2: secrets and the SQLite database never go to git
+.env
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

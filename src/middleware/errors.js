@@ -40,6 +40,17 @@ function errorHandler(err, req, res, next) {
   if (err.status >= 400 && err.status < 500) {
     return res.status(err.status).json({ error: err.message });
   }
+  // La base de datos rechazo el cambio por una de sus reglas (migrations/001_init.sql):
+  //   - FOREIGNKEY: borrar un restaurante que tiene pedidos (ON DELETE RESTRICT)
+  //   - UNIQUE: un valor que ya existe (p. ej. un email o un codigo de cupon repetido)
+  // Los datos chocan con lo que ya hay guardado -> 409 Conflict.
+  // (ON DELETE RESTRICT llega con otro codigo, SQLITE_CONSTRAINT_TRIGGER, pero con el mismo mensaje)
+  if (err.code === "SQLITE_CONSTRAINT_FOREIGNKEY" || err.message === "FOREIGN KEY constraint failed") {
+    return res.status(409).json({ error: "Other records depend on this one, so it cannot be changed or deleted" });
+  }
+  if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
+    return res.status(409).json({ error: "A record with that value already exists" });
+  }
   // Cualquier otro error es un fallo nuestro: lo mostramos en la terminal para poder
   // depurarlo, pero al cliente solo le decimos "error interno" (500) sin dar detalles.
   console.error(err);

@@ -5,7 +5,7 @@
 //   Es un "router" de Express: una lista de rutas (metodo HTTP + URL) y, para cada
 //   una, la funcion del controlador que la atiende. Es un router "fino": aqui NO hay
 //   logica (ni validar datos ni calcular nada); solo dice "esta URL -> esta funcion".
-//   La logica esta en src/controllers/restaurantsController.js y los datos en src/data/store.js.
+//   La logica esta en src/controllers/restaurantsController.js y los datos en src/models/ (SQLite).
 //
 // Donde se "monta"?
 //   En src/app.js:  app.use("/api/restaurants", restaurantsRouter);
@@ -17,7 +17,7 @@
 //
 // Flujo de una peticion:
 //   navegador -> app.js (middlewares: express.json, logger) -> ESTE router
-//   -> validateId (si la URL lleva :id) -> controlador -> store -> respuesta JSON
+//   -> validateId (si la URL lleva :id) -> controlador -> modelo (SQL) -> respuesta JSON
 //
 // Resumen CRUD (Create, Read, Update, Delete = Crear, Leer, Actualizar, Borrar):
 //   GET    /api/restaurants         -> Read   (listar)
@@ -70,7 +70,7 @@ router.get("/stats", c.restaurantStats); // antes de /:id para que "stats" no se
 router.get("/:id", c.getRestaurant);
 // POST /api/restaurants -> crear un restaurante nuevo (CRUD: Create).
 // Los datos llegan en el body como JSON, p. ej. { "name": "...", "brand": "mcdonalds", "area": "Centro", ... }
-// El controlador los valida (validator) y, si estan bien, el store los guarda y
+// El controlador los valida (validator) y, si estan bien, la base de datos los guarda y
 // les pone el id. Responde 201 (Created); si hay errores, 400. Funcion: createRestaurant.
 router.post("/", c.createRestaurant);
 // PUT /api/restaurants/:id -> sustituir el restaurante ENTERO (CRUD: Update).

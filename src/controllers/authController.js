@@ -17,11 +17,11 @@
 // Ademas, a cada usuario nuevo se le regala un CODIGO DE DESCUENTO DE BIENVENIDA
 // (ej: "GLOBO-3F9A1C", un 10%) que puede usar UNA sola vez al hacer un pedido.
 //
-// Los usuarios se guardan con store.users, que ademas escribe data/users.json para no
-// perderlos si se reinicia el servidor.
+// Los usuarios se guardan con models.users en la tabla users de SQLite, asi que no se
+// pierden al reiniciar el servidor.
 // =====================================================================================
-// store = capa de datos (aqui usamos store.users)
-const store = require("../data/store");
+// models = capa de datos (SQLite) (aqui usamos models.users)
+const models = require("../models");
 // newSession(usuario) crea un token nuevo y lo apunta en memoria asociado al email del usuario
 const { newSession } = require("../sessions");
 // DISCOUNT_PERCENT = 10 (% del codigo de bienvenida) · newDiscountCode() genera "GLOBO-XXXXXX"
@@ -74,7 +74,7 @@ function login(req, res) {
   // Buscamos si ya hay un usuario con ese email.
   // El email no distingue mayusculas (Ana@Mail.com es el mismo que ana@mail.com)
   // Si no han mandado email, no buscamos (user = null).
-  const user = email ? store.users.find((u) => u.email.toLowerCase() === email) : null;
+  const user = email ? models.users.findByEmail(email) : null;
 
   // ---------- CASO 1: LOGIN (el email ya esta registrado) ----------
   if (user) {
@@ -110,10 +110,10 @@ function login(req, res) {
   }
 
   // Primera vez: se crea la cuenta y se le regala un codigo de descuento
-  // store.users.create le pone un id y lo guarda (tambien en data/users.json).
+  // models.users.create le pone un id y lo guarda en la tabla users.
   // (Nota: es un proyecto de practica y la contrasena se guarda tal cual; en una app real
   //  se guardaria cifrada con un "hash", por ejemplo con la libreria bcrypt.)
-  const newUser = store.users.create({
+  const newUser = models.users.create({
     name,
     email,
     password,

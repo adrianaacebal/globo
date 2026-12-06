@@ -15,40 +15,19 @@
 //   - res (respuesta): para contestar con un codigo HTTP y un JSON.
 //
 // Pasos tipicos: validar con reviewsValidator.js -> comprobar la relacion con restaurantes
-// (el restaurante tiene que existir, si no -> 400) -> usar el store -> responder. Cubre todo el CRUD.
+// (el restaurante tiene que existir, si no -> 400) -> usar el modelo -> responder. Cubre todo el CRUD.
 // =====================================================================================
-// store: la "base de datos" en memoria (store.reviews y store.restaurants)
-const store = require("../data/store");
+// models: la capa de datos (SQLite, src/models/) (models.reviews y models.restaurants)
+const models = require("../models");
 // Validators: comprueban el body (validateReview) y los filtros de la query (validateReviewQuery)
 const { validateReview, validateReviewQuery } = require("../validators/reviewsValidator");
-// Utilidades:
-//   normalize -> texto en minusculas sin tildes ni simbolos, para comparar textos
-//   countBy   -> cuenta cuantos hay de cada valor: countBy(lista, "rating") -> { 5: 3, 4: 1 }
-//   round2    -> redondea a 2 decimales
-const { normalize, countBy, round2 } = require("../utils");
-
-// ?search=&restaurantId=&rating=&verified=  (search busca en el autor y en el comentario)
-// filter se queda solo con las opiniones que cumplen TODOS los filtros enviados.
-// Cada linea: "si no hay filtro de X, vale cualquiera; si lo hay, tiene que coincidir".
-// Aqui se usa "=== undefined" porque son numeros o booleanos (false es un filtro valido).
-// Para search se juntan autor + comentario en un solo texto y se busca dentro.
-function filterReviews(list, filters) {
-  const search = normalize(filters.search);
-  return list.filter(
-    (r) =>
-      (filters.restaurantId === undefined || r.restaurantId === filters.restaurantId) &&
-      (filters.rating === undefined || r.rating === filters.rating) &&
-      (filters.verified === undefined || r.verified === filters.verified) &&
-      (!search || normalize(r.author + r.comment).includes(search))
-  );
-}
 
 // REGLA DE NEGOCIO (relacion con otro recurso): la opinion tiene que ser de un restaurante que existe.
-// El validator solo comprueba que restaurantId sea un numero; aqui miramos en el store si existe.
+// El validator solo comprueba que restaurantId sea un numero; aqui miramos en la base de datos si existe.
 // Devuelve [] (lista vacia = sin errores) o una lista con el error, con el mismo formato
 // { field, message } que usan los validators. Si hay error, el controlador responde 400.
 function relationErrors(review) {
-  if (store.restaurants.findById(review.restaurantId)) return [];
+  if (models.restaurants.findById(review.restaurantId)) return [];
   return [{ field: "restaurantId", message: `There is no restaurant with id ${review.restaurantId}` }];
 }
 
@@ -69,8 +48,8 @@ function listReviews(req, res) {
   const { valid, value: filters, errors } = validateReviewQuery(req.query);
   // Filtros incorrectos -> 400. "return" corta la funcion para no seguir ni responder dos veces
   if (!valid) return res.status(400).json({ errors });
-  // Todas las opiniones del store, filtradas -> 200 por defecto (res.json sin status)
-  res.json(filterReviews(store.reviews.all(), filters));
+  // Las opiniones que cumplen los filtros (el WHERE lo hace la base de datos) -> 200 por defecto (res.json sin status)
+  res.json(models.reviews.list(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -86,20 +65,8 @@ function reviewStats(req, res) {
   const { valid, value: filters, errors } = validateReviewQuery(req.query);
   if (!valid) return res.status(400).json({ errors });
   // Opiniones que cumplen los filtros
-  const list = filterReviews(store.reviews.all(), filters);
-  // reduce suma todas las estrellas: empieza en 0 y en cada opinion anade su rating
-  const sum = list.reduce((acc, r) => acc + r.rating, 0);
-  // Respondemos 200 con:
-  //   total         -> cuantas opiniones hay
-  //   verified      -> cuantas estan verificadas (filtramos verified = true y contamos)
-  //   averageRating -> nota media (suma / cantidad, redondeada). 0 si no hay opiniones
-  //   byRating      -> cuantas opiniones hay de cada numero de estrellas (countBy)
-  res.json({
-    total: list.length,
-    verified: list.filter((r) => r.verified).length,
-    averageRating: list.length ? round2(sum / list.length) : 0,
-    byRating: countBy(list, "rating"),
-  });
+  // Las estadisticas las calcula la base de datos (COUNT, SUM, AVG, GROUP BY) con los mismos filtros.
+  res.json(models.reviews.stats(filters));
 }
 
 // -------------------------------------------------------------------------------------
@@ -112,7 +79,7 @@ function reviewStats(req, res) {
 // -------------------------------------------------------------------------------------
 function getReview(req, res) {
   // findById devuelve la opinion o null si no existe
-  const review = store.reviews.findById(req.id);
+  const review = models.reviews.findById(req.id);
   // No existe -> 404 y return para parar
   if (!review) return notFound(res);
   // Existe -> 200 con la opinion
@@ -135,8 +102,8 @@ function createReview(req, res) {
   //    (es 400 y no 404 porque lo que esta mal es un dato que ha enviado el cliente)
   const related = relationErrors(value);
   if (related.length) return res.status(400).json({ errors: related });
-  // 3) Guardamos en el store, que le asigna un id nuevo
-  const created = store.reviews.create(value);
+  // 3) Guardamos en la base de datos, que le asigna un id nuevo
+  const created = models.reviews.create(value);
   // 4) 201 Created + cabecera "Location" con la URL de la nueva opinion (p. ej. /api/reviews/8)
   //    y en el cuerpo la opinion creada. req.baseUrl vale "/api/reviews"
   res.status(201).location(`${req.baseUrl}/${created.id}`).json(created);
@@ -152,7 +119,7 @@ function createReview(req, res) {
 // -------------------------------------------------------------------------------------
 function replaceReview(req, res) {
   // Si la opinion no existe -> 404
-  if (!store.reviews.findById(req.id)) return notFound(res);
+  if (!models.reviews.findById(req.id)) return notFound(res);
   // Validamos el body completo
   const { valid, value, errors } = validateReview(req.body);
   if (!valid) return res.status(400).json({ errors });
@@ -160,7 +127,7 @@ function replaceReview(req, res) {
   const related = relationErrors(value);
   if (related.length) return res.status(400).json({ errors: related });
   // replace sustituye todos los campos y devuelve la opinion nueva -> 200
-  res.json(store.reviews.replace(req.id, value));
+  res.json(models.reviews.replace(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -174,7 +141,7 @@ function replaceReview(req, res) {
 // -------------------------------------------------------------------------------------
 function updateReview(req, res) {
   // Guardamos la opinion actual porque la necesitamos para comprobar la relacion
-  const current = store.reviews.findById(req.id);
+  const current = models.reviews.findById(req.id);
   if (!current) return notFound(res);
   // { partial: true }: los campos que no llegan no son obligatorios
   const { valid, value, errors } = validateReview(req.body, { partial: true });
@@ -184,7 +151,7 @@ function updateReview(req, res) {
   const related = relationErrors({ ...current, ...value });
   if (related.length) return res.status(400).json({ errors: related });
   // update cambia solo los campos recibidos y devuelve la opinion actualizada -> 200
-  res.json(store.reviews.update(req.id, value));
+  res.json(models.reviews.update(req.id, value));
 }
 
 // -------------------------------------------------------------------------------------
@@ -197,7 +164,7 @@ function updateReview(req, res) {
 // -------------------------------------------------------------------------------------
 function deleteReview(req, res) {
   // remove devuelve true si la borro y false si no existia -> 404
-  if (!store.reviews.remove(req.id)) return notFound(res);
+  if (!models.reviews.remove(req.id)) return notFound(res);
   // 204 No Content: todo bien pero no hay nada que devolver, por eso .end() sin JSON
   res.status(204).end();
 }

@@ -1,0 +1,7 @@
+[
+  { "id": 1, "title": "Telepizza", "subtitle": "pizza", "starred": true, "details": "Classic Spanish pizza chain, great for sharing with friends." },
+  { "id": 2, "title": "Burger King", "subtitle": "burger", "starred": false, "details": "Flame-grilled burgers, famous for the Whopper." },
+  { "id": 3, "title": "Mcdonalds", "subtitle": "burger", "starred": false, "details": "Fast and cheap, open almost everywhere until late." },
+  { "id": 4, "title": "Honest Greens", "subtitle": "vegan", "starred": false, "details": "Healthy bowls with fresh, seasonal ingredients." },
+  { "id": 5, "title": "Sushita", "subtitle": "sushi", "starred": true, "details": "Sushi and Japanese food at a good price." }
+]

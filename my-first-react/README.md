@@ -8,6 +8,10 @@ When the counter moved into `Item`, the app had **five independent counters**, b
 
 The cleanup function prevents an old, slower request from overwriting the screen with an answer the user no longer wants (a race), and it matters whenever the effect runs again before the previous answer has arrived, for example when the user clicks 3 and then 5 quickly.
 
+## Router lab, Step 13 — Why is the dependency array `[id]` and not `[]`?
+
+When only the parameter of the address changes, for example from `/users/3` to `/users/4`, React Router does not draw a new `UserDetail`: it keeps the same component on screen and only gives it the new `id`. An effect with `[]` runs only when the component appears, so it would never run again and the page would stay on "Loading user 4…" for ever. With `[id]`, React runs the effect again every time `id` changes, so the new user is loaded; and since the effect uses `id` in the address, by the rule of the last lab `id` must be in the array.
+
 ---
 
 # React + Vite

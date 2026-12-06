@@ -109,3 +109,8 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* Router lab, Step 5: the link of the current page stands out. */
+nav a.active {
+  font-weight: bold;
+}

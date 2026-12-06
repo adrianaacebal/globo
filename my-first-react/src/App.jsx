@@ -1,64 +1,24 @@
-// App: the top of the component tree. It owns the data.
+// App: decides which page to show for each address (Router lab).
 
-import List from "./List.jsx";
-// Step 14: About holds the HTML converted to JSX.
-import About from "./About.jsx";
-// Hooks lab, Step 1: the list of users loaded from an API.
+// Router lab, Step 3: Routes and Route; Step 7: NavLink moved to Layout.
+import { Routes, Route } from "react-router-dom";
+// Router lab, Step 7: the frame that stays on screen.
+import Layout from "./Layout.jsx";
+import Home from "./Home.jsx";
 import UserList from "./UserList.jsx";
-// Hooks lab, Step 15: useEffect as well as useState.
-import { useEffect, useState } from "react";
 
 export default function App() {
-  // Hooks lab, Step 14: the array of items moved to public/items.json
-  // (Vite serves it at http://localhost:5173/items.json).
-
-  // Hooks lab, Step 15: three pieces of state instead of the hardcoded array.
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Hooks lab, Step 15: load the list from the file, with the ignore cleanup of Step 13.
-  useEffect(() => {
-    let ignore = false;
-    // The address starts with / and has no domain: same server as the page.
-    // Hooks lab, Step 16: "/item.json" answers 200 with index.html, so res.json()
-    // fails with "Unexpected token '<', "<!doctype "...". Keep "/items.json".
-    fetch("/items.json")
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (!ignore) setItems(data);
-      })
-      .catch((err) => {
-        if (!ignore) setError(err.message);
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  // Step 21: filter returns a new array without that item (never splice/push).
-  function handleRemove(id) {
-    setItems(items.filter((item) => item.id !== id));
-  }
-
   return (
-    <main>
-      {/* Step 5 */}
-      <h1>GLOBO</h1>
-      {/* Step 14 */}
-      <About />
-      {/* Hooks lab, Step 15: three lines with && so the title and About stay on screen. */}
-      {loading && <p>Loading the list…</p>}
-      {error && <p role="alert">Could not load the list ({error}).</p>}
-      {!loading && !error && <List items={items} onRemove={handleRemove} />}
-      {/* Hooks lab, Step 1: at the end of <main>, under the list. */}
-      <UserList />
-    </main>
+    // Router lab, Step 7: nested routes. The pages are children of the layout route "/".
+    <Routes>
+      <Route path="/" element={<Layout />}>
+        {/* index: the child shown at the parent's own address, "/". */}
+        <Route index element={<Home />} />
+        {/* No "/" at the start: "users" inside "/" means "/users". */}
+        <Route path="users" element={<UserList />} />
+        {/* Router lab, Step 6: "*" matches any address that no other route matches. */}
+        <Route path="*" element={<p>Page not found.</p>} />
+      </Route>
+    </Routes>
   );
 }
